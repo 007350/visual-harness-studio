@@ -1,0 +1,11 @@
+{
+  "name": "visual-harness-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types src/loop.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
