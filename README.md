@@ -1,8 +1,17 @@
 # Visual Harness Studio
 
-这是给初学者看的最小循环。它只做三件事：读任务、让模型决定下一步、在最终回答处停止。
+边做边学的可视化 Agent Harness。现在只有第 1 课：把最小循环拆成 Loop、Model、Session。
 
-不需要 API 密钥，也不使用 LangChain / LangGraph。模型是本地的 `mockModel`。
+不需要 API 密钥，也不使用 LangChain / LangGraph。模型是本地的 `mock-model`。
+
+## 第 1 课
+
+先读 [`docs/lessons/01-loop.md`](docs/lessons/01-loop.md)，再按这个顺序看代码：
+
+1. `src/session.ts` — 只追加的会话日志
+2. `src/model.ts` — mock 模型怎样发出下一步
+3. `src/loop.ts` — 循环怎样读日志、写日志、停止
+4. `src/main.ts` — 跑一个 mock 任务
 
 ## 运行
 
@@ -21,7 +30,5 @@ npm start -- "Explain what an agent loop does"
 从仓库根目录直接跑也可以：
 
 ```bash
-node --experimental-strip-types src/loop.ts
+node --experimental-strip-types src/main.ts
 ```
-
-读代码时从 `src/loop.ts` 开始。先看 `runLoop`，再看 `mockModel`。

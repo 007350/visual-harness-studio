@@ -1,56 +1,47 @@
 /**
- * 最小循环：读任务 → 让模型决定下一步 → 直到给出最终回答。
+ * Loop：反复读会话、问模型、把下一步写回会话，直到最终回答。
  *
- * 这里没有工具、没有付费模型。mock 模型只根据会话里已经有的内容，
- * 决定“再走一步”还是“可以停了”。
+ * 循环自己不记住任务进度。每一轮都从 Session 日志重新读。
  */
 
-type Step =
-  | { kind: "continue"; note: string }
-  | { kind: "final"; answer: string };
+import { mockModel } from "./model.ts";
+import {
+  readFinalAnswer,
+  SessionLog,
+  type SessionEvent,
+} from "./session.ts";
 
-type Session = {
-  task: string;
-  notes: string[];
-};
+const MAX_TURNS = 8;
 
-function mockModel(session: Session): Step {
-  // 第一步：先读任务，记下自己看见了什么。
-  if (session.notes.length === 0) {
-    return {
-      kind: "continue",
-      note: `I read the task: ${session.task}`,
-    };
-  }
+export function runLoop(session: SessionLog, task: string): string {
+  session.append({ type: "task", text: task });
+  console.log(`session append: task = ${task}`);
 
-  // 第二步：根据已经记下的内容，给出最终回答并停止。
-  return {
-    kind: "final",
-    answer:
-      `Final answer for "${session.task}": ` +
-      `an agent is a loop. It reads the task, decides a next step, ` +
-      `and stops only when the model returns a final answer.`,
-  };
-}
-
-function runLoop(task: string): string {
-  const session: Session = { task, notes: [] };
-  console.log(`task: ${task}`);
-
-  for (let turn = 1; turn <= 8; turn += 1) {
+  for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
+    const events = session.read();
     console.log(`\n--- turn ${turn} ---`);
-    console.log("loop reads the session, then asks the model for the next step");
+    console.log("loop reads the session log:");
+    printEvents(events);
 
-    const step = mockModel(session);
+    const alreadyDone = readFinalAnswer(events);
+    if (alreadyDone) {
+      console.log("loop sees a final answer in the log and stops");
+      return alreadyDone;
+    }
+
+    console.log("loop asks mock-model for the next step");
+    const step = mockModel(events);
 
     if (step.kind === "continue") {
-      session.notes.push(step.note);
+      session.append({ type: "model_continue", note: step.note });
       console.log(`model decided: continue`);
-      console.log(`note: ${step.note}`);
+      console.log(`session append: note = ${step.note}`);
       continue;
     }
 
+    session.append({ type: "final", answer: step.answer });
     console.log(`model decided: stop`);
+    console.log(`session append: final answer`);
     console.log(`final answer: ${step.answer}`);
     return step.answer;
   }
@@ -58,8 +49,14 @@ function runLoop(task: string): string {
   throw new Error("loop stopped: too many turns without a final answer");
 }
 
-const task =
-  process.argv.slice(2).join(" ").trim() ||
-  "Explain what an agent loop does";
-
-runLoop(task);
+function printEvents(events: readonly SessionEvent[]): void {
+  for (const event of events) {
+    if (event.type === "task") {
+      console.log(`  - task: ${event.text}`);
+    } else if (event.type === "model_continue") {
+      console.log(`  - continue: ${event.note}`);
+    } else {
+      console.log(`  - final: ${event.answer}`);
+    }
+  }
+}
