@@ -1,14 +1,14 @@
 /**
  * Session：只追加的会话日志，也是唯一事实源。
  *
- * 循环不在旁边另存一份“当前进度”。
- * 任务、模型的每一步、最终回答，都只写进这份日志。
+ * 任务、模型提出的工具调用、工具结果、最终回答，都只写进这份日志。
  * 下一轮要知道发生过什么，只能把日志再读一遍。
  */
 
 export type SessionEvent =
   | { type: "task"; text: string }
-  | { type: "model_continue"; note: string }
+  | { type: "tool_call"; name: string; args: Record<string, string> }
+  | { type: "tool_result"; name: string; ok: boolean; output: string }
   | { type: "final"; answer: string };
 
 export class SessionLog {
@@ -44,6 +44,15 @@ export function readFinalAnswer(
   return undefined;
 }
 
-export function countContinueNotes(events: readonly SessionEvent[]): number {
-  return events.filter((event) => event.type === "model_continue").length;
+export function lastToolResult(
+  events: readonly SessionEvent[],
+  name: string,
+): Extract<SessionEvent, { type: "tool_result" }> | undefined {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (event.type === "tool_result" && event.name === name) {
+      return event;
+    }
+  }
+  return undefined;
 }

@@ -1,7 +1,7 @@
 /**
- * Loop：反复读会话、问模型、把下一步写回会话，直到最终回答。
+ * Loop：反复读会话、问模型、执行它提出的工具，直到最终回答。
  *
- * 循环自己不记住任务进度。每一轮都从 Session 日志重新读。
+ * 模型提议，harness 动手。工具结果写回会话后，循环继续。
  */
 
 import { mockModel } from "./model.ts";
@@ -10,6 +10,7 @@ import {
   SessionLog,
   type SessionEvent,
 } from "./session.ts";
+import { executeTool } from "./tools.ts";
 
 const MAX_TURNS = 8;
 
@@ -32,10 +33,26 @@ export function runLoop(session: SessionLog, task: string): string {
     console.log("loop asks mock-model for the next step");
     const step = mockModel(events);
 
-    if (step.kind === "continue") {
-      session.append({ type: "model_continue", note: step.note });
-      console.log(`model decided: continue`);
-      console.log(`session append: note = ${step.note}`);
+    if (step.kind === "tool_call") {
+      session.append({
+        type: "tool_call",
+        name: step.name,
+        args: step.args,
+      });
+      console.log(`model proposed: ${step.name} ${JSON.stringify(step.args)}`);
+      console.log("harness executes the tool; the model does not touch files");
+
+      const result = executeTool({ name: step.name, args: step.args });
+      session.append({
+        type: "tool_result",
+        name: result.name,
+        ok: result.ok,
+        output: result.output,
+      });
+      console.log(
+        `session append: tool_result ${result.name} ok=${result.ok}`,
+      );
+      console.log(result.output);
       continue;
     }
 
@@ -53,8 +70,10 @@ function printEvents(events: readonly SessionEvent[]): void {
   for (const event of events) {
     if (event.type === "task") {
       console.log(`  - task: ${event.text}`);
-    } else if (event.type === "model_continue") {
-      console.log(`  - continue: ${event.note}`);
+    } else if (event.type === "tool_call") {
+      console.log(`  - tool_call: ${event.name} ${JSON.stringify(event.args)}`);
+    } else if (event.type === "tool_result") {
+      console.log(`  - tool_result: ${event.name} ok=${event.ok}`);
     } else {
       console.log(`  - final: ${event.answer}`);
     }
