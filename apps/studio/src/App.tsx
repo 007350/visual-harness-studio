@@ -83,7 +83,7 @@ export function App() {
             onSelect={setSelected}
           />
           <div className="hint">拖动旋转 · 滚轮缩放 · 右键平移 · 点击模块查看说明</div>
-          {selectedModule ? (
+          {selectedModule && !rightOpen ? (
             <section className="explain" data-testid="module-explain">
               <div className="kicker">{selectedModule.title}</div>
               <h2>它是干什么的</h2>
@@ -126,6 +126,19 @@ export function App() {
                     ? `已选中：${selected}`
                     : "等待操作。旋转、悬停或点击一个模块。"}
               </pre>
+              {selectedModule ? (
+                <section className="explain-panel" data-testid="module-explain">
+                  <div className="kicker">{selectedModule.title}</div>
+                  <h2>它是干什么的</h2>
+                  <p>{selectedModule.explain.role}</p>
+                  <h2>没有它会怎样</h2>
+                  <p>{selectedModule.explain.without}</p>
+                  <h2>这一次它收到了什么、交出了什么</h2>
+                  <p>运行还没接入。点开模块，先看它负责什么。</p>
+                  <h2>你可以把它换成什么</h2>
+                  <p>{selectedModule.explain.swap}</p>
+                </section>
+              ) : null}
             </>
           ) : null}
         </aside>
