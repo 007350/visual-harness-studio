@@ -8,12 +8,9 @@ export type ModuleId =
   | "host"
   | "session";
 
-export type Finish = "ceramic" | "metal" | "glass";
-
 export type StudioModule = {
   id: ModuleId;
   title: string;
-  finish: Finish;
   position: [number, number, number];
   engines: string[];
   explain: {
@@ -27,7 +24,6 @@ export const MODULES: StudioModule[] = [
   {
     id: "loop",
     title: "Loop",
-    finish: "ceramic",
     position: [0, 0, 0],
     engines: ["react-loop", "plan-act-loop"],
     explain: {
@@ -39,8 +35,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "context",
     title: "Context",
-    finish: "glass",
-    position: [0, 0, -3.5],
+    position: [-2.55, 0, -2.45],
     engines: ["full-history", "prune-then-summarize"],
     explain: {
       role: "上下文决定这一轮模型能看见什么。",
@@ -51,8 +46,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "model",
     title: "Model",
-    finish: "glass",
-    position: [-3.5, 0, 0],
+    position: [2.55, 0, -2.45],
     engines: ["mock-model"],
     explain: {
       role: "模型根据当前会话提出下一步。它自己不改文件。",
@@ -61,22 +55,20 @@ export const MODULES: StudioModule[] = [
     },
   },
   {
-    id: "tools",
-    title: "Tools",
-    finish: "metal",
-    position: [3.5, 0, 0],
-    engines: ["typed-tools", "shell-only"],
+    id: "host",
+    title: "Host",
+    position: [-3.55, 0, 0.15],
+    engines: ["studio-host"],
     explain: {
-      role: "工具真正读写文件、搜索、执行命令。模型只能提出调用。",
-      without: "没有工具，模型说要改文件，磁盘上什么也不会变。",
-      swap: "以后可以换成类型化工具或只有 shell。这一层不拆开 Tools。",
+      role: "Host 是工作室外壳，承载画布、面板和以后的运行入口。",
+      without: "没有 Host，模块没有地方被看见和组装。",
+      swap: "这一层 Host 只负责把工作室撑起来，还不跑任务。",
     },
   },
   {
     id: "permission",
     title: "Permission",
-    finish: "metal",
-    position: [-2.6, 0, 2.7],
+    position: [3.55, 0, 0.15],
     engines: ["allow-ask-deny", "read-only", "allow-all"],
     explain: {
       role: "权限决定工具能不能跑。",
@@ -85,22 +77,9 @@ export const MODULES: StudioModule[] = [
     },
   },
   {
-    id: "session",
-    title: "Session",
-    finish: "ceramic",
-    position: [0, 0, 3.5],
-    engines: ["append-only-log"],
-    explain: {
-      role: "会话是只追加的日志，也是唯一事实源。",
-      without: "没有会话，循环只能靠旁边的临时记忆，对不上发生过什么。",
-      swap: "现在的引擎是 append-only-log。",
-    },
-  },
-  {
     id: "orchestration",
     title: "Orchestration",
-    finish: "ceramic",
-    position: [2.6, 0, 2.7],
+    position: [-2.35, 0, 2.7],
     engines: ["none", "single-subagent"],
     explain: {
       role: "编排决定要不要派生子任务。",
@@ -109,23 +88,45 @@ export const MODULES: StudioModule[] = [
     },
   },
   {
-    id: "host",
-    title: "Host",
-    finish: "metal",
-    position: [2.6, 0, -2.7],
-    engines: ["studio-host"],
+    id: "tools",
+    title: "Tools",
+    position: [2.35, 0, 2.7],
+    engines: ["typed-tools", "shell-only"],
     explain: {
-      role: "Host 是工作室外壳，承载画布、面板和以后的运行入口。",
-      without: "没有 Host，模块没有地方被看见和组装。",
-      swap: "这一层 Host 只负责把工作室撑起来，还不跑任务。",
+      role: "工具真正读写文件、搜索、执行命令。模型只能提出调用。",
+      without: "没有工具，模型说要改文件，磁盘上什么也不会变。",
+      swap: "以后可以换成类型化工具或只有 shell。这一层不拆开 Tools。",
     },
   },
+  {
+    id: "session",
+    title: "Session",
+    position: [0, 0, 3.55],
+    engines: ["append-only-log"],
+    explain: {
+      role: "会话是只追加的日志，也是唯一事实源。",
+      without: "没有会话，循环只能靠旁边的临时记忆，对不上发生过什么。",
+      swap: "现在的引擎是 append-only-log。",
+    },
+  },
+];
+
+export const PIPE_LINKS: Array<[ModuleId, ModuleId]> = [
+  ["context", "loop"],
+  ["model", "loop"],
+  ["host", "loop"],
+  ["permission", "loop"],
+  ["orchestration", "loop"],
+  ["tools", "loop"],
+  ["session", "loop"],
+  ["host", "orchestration"],
+  ["permission", "tools"],
 ];
 
 export const PRESETS = [
   {
     id: "default",
-    title: "默认 coding agent",
+    title: "Autonomous",
     modules: MODULES.map((module) => module.id),
   },
   {
@@ -138,4 +139,14 @@ export const PRESETS = [
     title: "Plan then act",
     modules: MODULES.map((module) => module.id),
   },
+] as const;
+
+export const ENGINE_ROWS = [
+  { id: "react-loop", mark: "∞" },
+  { id: "mock-model", mark: "▣" },
+  { id: "typed-tools", mark: "⚒" },
+  { id: "prune-context", mark: "▤" },
+  { id: "allow-ask-deny", mark: "⬡" },
+  { id: "none", mark: "⋮" },
+  { id: "studio-host", mark: ">_" },
 ] as const;
