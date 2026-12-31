@@ -113,52 +113,124 @@ function ModelIcon() {
   );
 }
 
+function shieldShape(scale = 1) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.3 * scale);
+  shape.bezierCurveTo(0.08 * scale, 0.26 * scale, 0.18 * scale, 0.22 * scale, 0.22 * scale, 0.16 * scale);
+  shape.lineTo(0.2 * scale, -0.02 * scale);
+  shape.bezierCurveTo(0.18 * scale, -0.16 * scale, 0.1 * scale, -0.26 * scale, 0, -0.32 * scale);
+  shape.bezierCurveTo(-0.1 * scale, -0.26 * scale, -0.18 * scale, -0.16 * scale, -0.2 * scale, -0.02 * scale);
+  shape.lineTo(-0.22 * scale, 0.16 * scale);
+  shape.bezierCurveTo(-0.18 * scale, 0.22 * scale, -0.08 * scale, 0.26 * scale, 0, 0.3 * scale);
+  shape.closePath();
+  return shape;
+}
+
 function PermissionIcon() {
-  const geometry = useMemo(() => {
+  const outer = useMemo(
+    () =>
+      new THREE.ExtrudeGeometry(shieldShape(1), {
+        depth: 0.045,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.01,
+        bevelSegments: 4,
+      }),
+    [],
+  );
+  const inner = useMemo(
+    () =>
+      new THREE.ExtrudeGeometry(shieldShape(0.72), {
+        depth: 0.02,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.005,
+        bevelSegments: 3,
+      }),
+    [],
+  );
+
+  return (
+    <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} scale={1.18}>
+      <mesh geometry={outer}>
+        <meshPhysicalMaterial
+          color="#d7e6f4"
+          metalness={0.85}
+          roughness={0.12}
+          clearcoat={1}
+          clearcoatRoughness={0.06}
+          envMapIntensity={1.6}
+        />
+      </mesh>
+      <mesh geometry={inner} position={[0, 0, 0.03]}>
+        <meshPhysicalMaterial
+          color="#2f78c8"
+          metalness={0.25}
+          roughness={0.16}
+          clearcoat={1}
+          clearcoatRoughness={0.08}
+        />
+      </mesh>
+      <mesh position={[0, 0.02, 0.055]}>
+        <boxGeometry args={[0.07, 0.055, 0.018]} />
+        <meshPhysicalMaterial color="#eef5fb" metalness={0.4} roughness={0.18} />
+      </mesh>
+      <mesh position={[0, 0.055, 0.055]}>
+        <torusGeometry args={[0.028, 0.008, 10, 18, Math.PI]} />
+        <meshPhysicalMaterial color="#eef5fb" metalness={0.55} roughness={0.14} />
+      </mesh>
+      <mesh position={[0, 0.018, 0.066]}>
+        <cylinderGeometry args={[0.008, 0.008, 0.012, 10]} />
+        <meshPhysicalMaterial color="#1d4f86" metalness={0.3} roughness={0.2} />
+      </mesh>
+    </group>
+  );
+}
+
+function ToolsIcon() {
+  const wrench = useMemo(() => {
     const shape = new THREE.Shape();
-    shape.moveTo(0, 0.28);
-    shape.lineTo(0.2, 0.16);
-    shape.lineTo(0.18, -0.04);
-    shape.quadraticCurveTo(0.1, -0.22, 0, -0.3);
-    shape.quadraticCurveTo(-0.1, -0.22, -0.18, -0.04);
-    shape.lineTo(-0.2, 0.16);
-    shape.closePath();
+    shape.moveTo(-0.28, -0.035);
+    shape.lineTo(0.08, -0.035);
+    shape.lineTo(0.12, -0.07);
+    shape.lineTo(0.2, -0.07);
+    shape.lineTo(0.2, -0.028);
+    shape.lineTo(0.15, -0.028);
+    shape.lineTo(0.15, 0.028);
+    shape.lineTo(0.2, 0.028);
+    shape.lineTo(0.2, 0.07);
+    shape.lineTo(0.12, 0.07);
+    shape.lineTo(0.08, 0.035);
+    shape.lineTo(-0.28, 0.035);
+    shape.quadraticCurveTo(-0.34, 0.035, -0.34, 0);
+    shape.quadraticCurveTo(-0.34, -0.035, -0.28, -0.035);
+    const hole = new THREE.Path();
+    hole.absarc(-0.27, 0, 0.016, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
     return new THREE.ExtrudeGeometry(shape, {
-      depth: 0.05,
+      depth: 0.028,
       bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.01,
+      bevelThickness: 0.006,
+      bevelSize: 0.005,
       bevelSegments: 3,
     });
   }, []);
 
   return (
-    <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-      <meshPhysicalMaterial
-        color="#4ea0ea"
-        roughness={0.12}
-        metalness={0.18}
-        clearcoat={1}
-        clearcoatRoughness={0.08}
-      />
-    </mesh>
-  );
-}
-
-function ToolsIcon() {
-  return (
-    <group rotation={[0, 0.55, 0.15]}>
-      <mesh position={[-0.12, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.09, 0.022, 12, 24, Math.PI * 1.35]} />
-        <meshPhysicalMaterial color="#7f8c99" metalness={0.95} roughness={0.16} />
+    <group rotation={[-Math.PI / 2, 0, 0.35]} position={[0, 0.03, 0]} scale={1.22}>
+      <mesh geometry={wrench}>
+        <meshPhysicalMaterial
+          color="#e6edf2"
+          metalness={1}
+          roughness={0.1}
+          clearcoat={0.7}
+          clearcoatRoughness={0.08}
+          envMapIntensity={1.7}
+        />
       </mesh>
-      <mesh position={[0.1, 0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.02, 0.024, 0.34, 14]} />
-        <meshPhysicalMaterial color="#7f8c99" metalness={0.95} roughness={0.16} />
-      </mesh>
-      <mesh position={[0.28, 0.02, 0]}>
-        <boxGeometry args={[0.05, 0.03, 0.08]} />
-        <meshPhysicalMaterial color="#6f7c88" metalness={0.95} roughness={0.18} />
+      <mesh position={[0.02, 0, 0.03]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.01, 12]} />
+        <meshPhysicalMaterial color="#8b98a4" metalness={1} roughness={0.16} />
       </mesh>
     </group>
   );

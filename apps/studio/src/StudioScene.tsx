@@ -20,8 +20,8 @@ type SceneProps = {
 };
 
 const SCENE_SCALE = 1.42;
-const DEFAULT_ZOOM = 78;
-const SELECTED_ZOOM = 82;
+const DEFAULT_ZOOM = 64;
+const SELECTED_ZOOM = 70;
 
 export function StudioScene(props: SceneProps) {
   const visibleModules = MODULES.filter((module) =>
@@ -42,20 +42,28 @@ export function StudioScene(props: SceneProps) {
       style={{ width: "100%", height: "100%" }}
     >
       <color attach="background" args={["#f4f7fb"]} />
-      <ambientLight intensity={0.48} />
+      <ambientLight intensity={0.78} />
       <directionalLight
         castShadow
         position={[6.2, 11.5, 4.6]}
-        intensity={1.85}
+        intensity={1.15}
         color="#ffffff"
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-bias={-0.00018}
+        shadow-bias={-0.00012}
+        shadow-radius={6}
+        shadow-camera-near={1}
+        shadow-camera-far={28}
+        shadow-camera-left={-10}
+        shadow-camera-right={10}
+        shadow-camera-top={10}
+        shadow-camera-bottom={-10}
       />
-      <directionalLight position={[-6.4, 4.8, -3.6]} intensity={0.55} color="#d7e7f8" />
-      <directionalLight position={[0.4, 2.6, 6.4]} intensity={0.32} color="#ffffff" />
-      <hemisphereLight args={["#ffffff", "#d5e0ea", 0.55]} />
-      <Environment resolution={256} environmentIntensity={0.7}>
+      <directionalLight position={[-6.4, 4.8, -3.6]} intensity={0.85} color="#e7f1fb" />
+      <directionalLight position={[0.4, 2.6, 6.4]} intensity={0.55} color="#ffffff" />
+      <directionalLight position={[5.5, 1.8, -4.2]} intensity={0.4} color="#f4f8fc" />
+      <hemisphereLight args={["#ffffff", "#e4edf5", 0.62]} />
+      <Environment resolution={256} environmentIntensity={1.05}>
         <Lightformer intensity={3.2} position={[0, 7, 1]} scale={[10, 10, 1]} />
         <Lightformer
           intensity={1.6}
@@ -79,14 +87,15 @@ export function StudioScene(props: SceneProps) {
       <group scale={SCENE_SCALE}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.53, 0]} receiveShadow>
           <planeGeometry args={[22, 22]} />
-          <meshStandardMaterial color="#f4f7fb" roughness={0.92} metalness={0} />
+          <meshStandardMaterial color="#f7f9fc" roughness={1} metalness={0} />
         </mesh>
         <ContactShadows
-          position={[0, -0.52, 0]}
-          opacity={0.5}
-          scale={18}
-          blur={2.1}
-          far={5}
+          position={[0, -0.515, 0]}
+          opacity={0.2}
+          scale={16}
+          blur={3.4}
+          far={3.2}
+          color="#8aa0b4"
         />
         <Html position={[0, -8, 0]}>{null}</Html>
         {PIPE_LINKS.filter(
@@ -171,12 +180,12 @@ function Pipe({
     <group>
       <mesh geometry={shell} castShadow>
         <meshPhysicalMaterial
-          color="#d7e0e8"
-          metalness={0.9}
-          roughness={0.16}
-          clearcoat={0.55}
-          clearcoatRoughness={0.1}
-          envMapIntensity={1.15}
+          color="#f3f7fa"
+          metalness={0.84}
+          roughness={0.18}
+          clearcoat={0.7}
+          clearcoatRoughness={0.08}
+          envMapIntensity={1.5}
         />
       </mesh>
       <mesh geometry={core}>
@@ -317,7 +326,7 @@ function OcclusionPad({ radius }: { radius: number }) {
       position={[0, -0.5, 0]}
       rotation={[-Math.PI / 2, 0, 0]}
     >
-      <meshBasicMaterial color="#6d7f90" transparent opacity={0.28} depthWrite={false} />
+      <meshBasicMaterial color="#9aafc0" transparent opacity={0.1} depthWrite={false} />
     </mesh>
   );
 }
@@ -326,7 +335,7 @@ function Crease({ radius, y }: { radius: number; y: number }) {
   const geometry = useMemo(() => hexGeometry(radius, 0.018), [radius]);
   return (
     <mesh geometry={geometry} position={[0, y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <meshBasicMaterial color="#5d6d7c" transparent opacity={0.34} depthWrite={false} />
+      <meshBasicMaterial color="#8ea0b0" transparent opacity={0.16} depthWrite={false} />
     </mesh>
   );
 }
@@ -347,12 +356,12 @@ function SatelliteBody({ radius }: { radius: number }) {
         receiveShadow
       >
         <meshPhysicalMaterial
-          color="#d5dee6"
-          metalness={0.92}
-          roughness={0.16}
-          clearcoat={0.45}
-          clearcoatRoughness={0.1}
-          envMapIntensity={1.15}
+          color="#f4f8fb"
+          metalness={0.82}
+          roughness={0.18}
+          clearcoat={0.75}
+          clearcoatRoughness={0.08}
+          envMapIntensity={1.55}
         />
       </mesh>
       <mesh
@@ -363,12 +372,12 @@ function SatelliteBody({ radius }: { radius: number }) {
         receiveShadow
       >
         <meshPhysicalMaterial
-          color="#f7f9fb"
-          roughness={0.12}
-          metalness={0.04}
+          color="#fbfcfe"
+          roughness={0.18}
+          metalness={0.02}
           clearcoat={1}
-          clearcoatRoughness={0.06}
-          envMapIntensity={0.7}
+          clearcoatRoughness={0.08}
+          envMapIntensity={0.55}
         />
       </mesh>
       {[
@@ -406,8 +415,8 @@ function LoopBody() {
     const wave = 0.5 + Math.sin(clock.elapsedTime * 1.7) * 0.5;
     if (underGlow.current) {
       const material = underGlow.current.material as THREE.MeshStandardMaterial;
-      material.emissiveIntensity = 2.4 + wave * 2.2;
-      material.opacity = 0.82 + wave * 0.16;
+      material.emissiveIntensity = 0.7 + wave * 0.55;
+      material.opacity = 0.42 + wave * 0.12;
     }
     if (halo.current) {
       const material = halo.current.material as THREE.MeshBasicMaterial;
@@ -416,7 +425,7 @@ function LoopBody() {
       halo.current.scale.set(scale, scale, scale);
     }
     if (breath.current) {
-      breath.current.intensity = 2.4 + wave * 2.6;
+      breath.current.intensity = 0.7 + wave * 0.7;
     }
     if (glassMat.current) {
       glassMat.current.emissiveIntensity = 0.18 + wave * 0.22;
@@ -433,12 +442,12 @@ function LoopBody() {
         receiveShadow
       >
         <meshPhysicalMaterial
-          color="#d2dbe3"
-          metalness={0.92}
-          roughness={0.15}
-          clearcoat={0.5}
-          clearcoatRoughness={0.09}
-          envMapIntensity={1.2}
+          color="#f4f8fb"
+          metalness={0.82}
+          roughness={0.16}
+          clearcoat={0.78}
+          clearcoatRoughness={0.07}
+          envMapIntensity={1.6}
         />
       </mesh>
       <Crease radius={1.32} y={0.12} />
@@ -450,12 +459,12 @@ function LoopBody() {
         receiveShadow
       >
         <meshPhysicalMaterial
-          color="#f7f9fb"
-          roughness={0.11}
-          metalness={0.04}
+          color="#fbfcfe"
+          roughness={0.16}
+          metalness={0.02}
           clearcoat={1}
-          clearcoatRoughness={0.05}
-          envMapIntensity={0.75}
+          clearcoatRoughness={0.07}
+          envMapIntensity={0.55}
         />
       </mesh>
       <mesh
@@ -472,12 +481,12 @@ function LoopBody() {
         rotation={[-Math.PI / 2, 0, 0]}
       >
         <meshStandardMaterial
-          color="#2b86ef"
-          emissive="#4aa8ff"
-          emissiveIntensity={3.1}
+          color="#1a4f9c"
+          emissive="#2f6fbf"
+          emissiveIntensity={0.85}
           transparent
-          opacity={0.86}
-          roughness={0.25}
+          opacity={0.48}
+          roughness={0.28}
         />
       </mesh>
       <mesh
@@ -501,25 +510,25 @@ function LoopBody() {
       >
         <meshPhysicalMaterial
           ref={glassMat}
-          color="#062454"
-          roughness={0.025}
-          metalness={0.02}
+          color="#062a6b"
+          roughness={0.02}
+          metalness={0}
           transparent
-          opacity={0.48}
+          opacity={0.28}
           depthWrite={false}
           clearcoat={1}
-          clearcoatRoughness={0.02}
-          envMapIntensity={2}
-          emissive="#1560c8"
-          emissiveIntensity={0.16}
+          clearcoatRoughness={0.015}
+          envMapIntensity={2.2}
+          emissive="#0d3d8a"
+          emissiveIntensity={0.08}
         />
       </mesh>
       <pointLight
         ref={breath}
         position={[0, 0.92, 0]}
-        color="#4ea8ff"
-        intensity={3.4}
-        distance={4.2}
+        color="#3d78c4"
+        intensity={0.9}
+        distance={3.2}
       />
       {[
         [0.78, 0.78],
@@ -539,10 +548,10 @@ function Screw({ x, y, z }: { x: number; y: number; z: number }) {
       <mesh>
         <cylinderGeometry args={[0.052, 0.052, 0.034, 18]} />
         <meshPhysicalMaterial
-          color="#b7c2cc"
+          color="#e4ebf1"
           metalness={1}
-          roughness={0.1}
-          envMapIntensity={1.3}
+          roughness={0.08}
+          envMapIntensity={1.8}
         />
       </mesh>
       <mesh position={[0, 0.02, 0]}>
