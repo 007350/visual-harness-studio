@@ -6,7 +6,8 @@
  */
 
 import { lastToolResult, readTask, type SessionEvent } from "./session.ts";
-import { BUGGY_FILE } from "./tools.ts";
+
+export const BUGGY_FILE = "add.js";
 
 export type ModelStep =
   | { kind: "tool_call"; name: string; args: Record<string, string> }

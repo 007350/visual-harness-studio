@@ -3,9 +3,11 @@
  */
 
 import { runLoop } from "./loop.ts";
+import { mockModel } from "./model.ts";
 import { SessionLog } from "./session.ts";
 import {
   BUGGY_FILE,
+  executeTool,
   readWorkspaceFile,
   resetWorkspace,
 } from "./tools.ts";
@@ -20,7 +22,15 @@ console.log(`--- ${BUGGY_FILE} before ---`);
 console.log(readWorkspaceFile(BUGGY_FILE));
 
 const session = new SessionLog();
-runLoop(session, task);
+await runLoop(session, task, {
+  askModel: mockModel,
+  executeTool,
+  onUpdate(events, status) {
+    const latest = events[events.length - 1];
+    if (!latest) return;
+    console.log(`session ${status}: ${latest.type}`);
+  },
+});
 
 console.log(`\n--- ${BUGGY_FILE} after ---`);
 console.log(readWorkspaceFile(BUGGY_FILE));

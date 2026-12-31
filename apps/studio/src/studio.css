@@ -285,6 +285,41 @@ textarea {
   background: #f8fbfe;
 }
 
+.run {
+  width: 100%;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #2f7fe0;
+  color: #fff;
+  cursor: pointer;
+}
+
+.run:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.run-status {
+  margin: 8px 0 0;
+  color: #3d4d5c;
+  font-size: 12px;
+}
+
+.session-log {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f7fbff;
+  border: 1px solid #dce8f4;
+  color: #243140;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
 .activity,
 .tool-select,
 .latest {

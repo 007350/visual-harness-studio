@@ -1,5 +1,9 @@
 import { useState } from "react";
+import { runLoop } from "../../../src/loop.ts";
+import { mockModel } from "../../../src/model.ts";
+import { SessionLog, type SessionEvent } from "../../../src/session.ts";
 import { ENGINE_ROWS, MODULES, PRESETS, type ModuleId } from "./modules.ts";
+import { createMockWorkspace } from "./mockWorkspace.ts";
 import { StudioScene } from "./StudioScene.tsx";
 
 export function App() {
@@ -9,9 +13,38 @@ export function App() {
   const [selected, setSelected] = useState<ModuleId | null>(null);
   const [hovered, setHovered] = useState<ModuleId | null>(null);
   const [task, setTask] = useState("修好失败的 add() 测试");
+  const [running, setRunning] = useState(false);
+  const [runStatus, setRunStatus] = useState("还没运行。");
+  const [events, setEvents] = useState<SessionEvent[]>([]);
 
   const preset = PRESETS.find((item) => item.id === presetId) ?? PRESETS[0];
   const selectedModule = MODULES.find((module) => module.id === selected) ?? null;
+
+  async function startRun() {
+    if (running) return;
+    const session = new SessionLog();
+    const workspace = createMockWorkspace();
+    setRunning(true);
+    setEvents([]);
+    setRunStatus("Loop 正在运行。");
+    try {
+      const answer = await runLoop(session, task.trim() || "修好失败的 add() 测试", {
+        askModel: mockModel,
+        executeTool: workspace.executeTool,
+        pauseMs: 550,
+        onUpdate(nextEvents, status) {
+          setEvents([...nextEvents]);
+          setRunStatus(status === "running" ? "Loop 正在运行。" : "Loop 已停止。");
+        },
+      });
+      setRunStatus(`Loop 已停止。最终回答：${answer}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setRunStatus(`运行失败：${message}`);
+    } finally {
+      setRunning(false);
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -79,6 +112,7 @@ export function App() {
             visible={[...preset.modules]}
             selected={selected}
             hovered={hovered}
+            loopActive={running}
             onHover={setHovered}
             onSelect={setSelected}
           />
@@ -91,7 +125,7 @@ export function App() {
               <h2>没有它会怎样</h2>
               <p>{selectedModule.explain.without}</p>
               <h2>这一次它收到了什么、交出了什么</h2>
-              <p>运行还没接入。点开模块，先看它负责什么。</p>
+              <p>{runSummary(selectedModule.id, events, runStatus)}</p>
               <h2>你可以把它换成什么</h2>
               <p>{selectedModule.explain.swap}</p>
             </section>
@@ -118,6 +152,26 @@ export function App() {
                 value={task}
                 onChange={(event) => setTask(event.target.value)}
               />
+              <button
+                className="run"
+                type="button"
+                data-testid="start-run"
+                disabled={running}
+                onClick={() => {
+                  void startRun();
+                }}
+              >
+                {running ? "Loop 运行中" : "开始一次运行"}
+              </button>
+              <p className="run-status" data-testid="run-status">
+                {runStatus}
+              </p>
+              <h3>会话日志</h3>
+              <pre className="session-log" data-testid="session-log">
+                {events.length === 0
+                  ? "还没有记录。"
+                  : events.map((event, index) => formatEvent(event, index)).join("\n")}
+              </pre>
               <h3>活动</h3>
               <pre className="activity">
                 {hovered
@@ -134,7 +188,7 @@ export function App() {
                   <h2>没有它会怎样</h2>
                   <p>{selectedModule.explain.without}</p>
                   <h2>这一次它收到了什么、交出了什么</h2>
-                  <p>运行还没接入。点开模块，先看它负责什么。</p>
+                  <p>{runSummary(selectedModule.id, events, runStatus)}</p>
                   <h2>你可以把它换成什么</h2>
                   <p>{selectedModule.explain.swap}</p>
                 </section>
@@ -145,4 +199,29 @@ export function App() {
       </div>
     </div>
   );
+}
+
+function formatEvent(event: SessionEvent, index: number): string {
+  if (event.type === "task") return `${index + 1}. task: ${event.text}`;
+  if (event.type === "tool_call") {
+    return `${index + 1}. tool_call: ${event.name} ${JSON.stringify(event.args)}`;
+  }
+  if (event.type === "tool_result") {
+    return `${index + 1}. tool_result: ${event.name} ok=${event.ok}`;
+  }
+  return `${index + 1}. final: ${event.answer}`;
+}
+
+function runSummary(
+  id: ModuleId,
+  events: SessionEvent[],
+  status: string,
+): string {
+  if (events.length === 0) {
+    return "还没运行。点右侧“开始一次运行”，先看 Loop 怎样读会话并停在最终回答。";
+  }
+  if (id === "loop") {
+    return `${status} 这一次日志里有 ${events.length} 条记录。`;
+  }
+  return "这一次先只让 Loop 跑完。其他模块还没接入运行。";
 }

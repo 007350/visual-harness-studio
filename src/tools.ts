@@ -8,11 +8,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { BUGGY_FILE } from "./model.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export const WORKSPACE_ROOT = path.join(repoRoot, "fixtures", "workspace");
-export const BUGGY_FILE = "add.js";
+export { BUGGY_FILE };
 
 export const BUGGY_SOURCE = `export function add(a, b) {
   return a - b;

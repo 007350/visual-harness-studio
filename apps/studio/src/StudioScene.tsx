@@ -15,6 +15,7 @@ type SceneProps = {
   visible: ModuleId[];
   selected: ModuleId | null;
   hovered: ModuleId | null;
+  loopActive: boolean;
   onHover: (id: ModuleId | null) => void;
   onSelect: (id: ModuleId | null) => void;
 };
@@ -110,6 +111,7 @@ export function StudioScene(props: SceneProps) {
             module={module}
             hovered={props.hovered === module.id}
             selected={props.selected === module.id}
+            active={props.loopActive && module.id === "loop"}
             onHover={props.onHover}
             onSelect={props.onSelect}
           />
@@ -217,19 +219,21 @@ function HarnessModule({
   module,
   hovered,
   selected,
+  active,
   onHover,
   onSelect,
 }: {
   module: StudioModule;
   hovered: boolean;
   selected: boolean;
+  active: boolean;
   onHover: (id: ModuleId | null) => void;
   onSelect: (id: ModuleId | null) => void;
 }) {
   const group = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
-  const lift = hovered || selected ? 0.16 : 0;
+  const lift = hovered || selected || active ? 0.16 : 0;
   const isLoop = module.id === "loop";
   const radius = isLoop ? 1.3 : 1.0;
 
@@ -241,7 +245,7 @@ function HarnessModule({
       8,
       delta,
     );
-    const glowOn = hovered || selected ? 1 : 0;
+    const glowOn = hovered || selected || active ? 1 : 0;
     if (glow.current) {
       const material = glow.current.material as THREE.MeshBasicMaterial;
       material.opacity = THREE.MathUtils.damp(
@@ -307,7 +311,8 @@ function HarnessModule({
           style={{ pointerEvents: "none" }}
         >
           <div
-            className={`module-label${selected ? " active" : ""}`}
+            className={`module-label${selected || active ? " active" : ""}`}
+            data-active={active ? "true" : "false"}
             data-module={module.id}
           >
             {module.title}
