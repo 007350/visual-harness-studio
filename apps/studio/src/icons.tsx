@@ -16,11 +16,11 @@ function LoopIcon() {
     <group>
       <mesh position={[-0.16, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.16, 0.035, 12, 28]} />
-        <meshStandardMaterial color="#f7fcff" metalness={0.1} roughness={0.18} />
+        <meshStandardMaterial color="#f4fbff" emissive="#d7ecff" emissiveIntensity={0.35} metalness={0.1} roughness={0.16} />
       </mesh>
       <mesh position={[0.16, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.16, 0.035, 12, 28]} />
-        <meshStandardMaterial color="#f7fcff" metalness={0.1} roughness={0.18} />
+        <meshStandardMaterial color="#f4fbff" emissive="#d7ecff" emissiveIntensity={0.35} metalness={0.1} roughness={0.16} />
       </mesh>
     </group>
   );

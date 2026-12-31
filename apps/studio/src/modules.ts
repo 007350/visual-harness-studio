@@ -20,6 +20,13 @@ export type StudioModule = {
   };
 };
 
+const RING = 3.72;
+
+function ringPosition(index: number): [number, number, number] {
+  const angle = -Math.PI / 2 + (index * Math.PI * 2) / 7;
+  return [Math.cos(angle) * RING, 0, Math.sin(angle) * RING];
+}
+
 export const MODULES: StudioModule[] = [
   {
     id: "loop",
@@ -35,7 +42,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "context",
     title: "Context",
-    position: [-2.55, 0, -2.45],
+    position: ringPosition(0),
     engines: ["full-history", "prune-then-summarize"],
     explain: {
       role: "上下文决定这一轮模型能看见什么。",
@@ -46,7 +53,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "model",
     title: "Model",
-    position: [2.55, 0, -2.45],
+    position: ringPosition(1),
     engines: ["mock-model"],
     explain: {
       role: "模型根据当前会话提出下一步。它自己不改文件。",
@@ -55,20 +62,9 @@ export const MODULES: StudioModule[] = [
     },
   },
   {
-    id: "host",
-    title: "Host",
-    position: [-3.55, 0, 0.15],
-    engines: ["studio-host"],
-    explain: {
-      role: "Host 是工作室外壳，承载画布、面板和以后的运行入口。",
-      without: "没有 Host，模块没有地方被看见和组装。",
-      swap: "这一层 Host 只负责把工作室撑起来，还不跑任务。",
-    },
-  },
-  {
     id: "permission",
     title: "Permission",
-    position: [3.55, 0, 0.15],
+    position: ringPosition(2),
     engines: ["allow-ask-deny", "read-only", "allow-all"],
     explain: {
       role: "权限决定工具能不能跑。",
@@ -77,20 +73,9 @@ export const MODULES: StudioModule[] = [
     },
   },
   {
-    id: "orchestration",
-    title: "Orchestration",
-    position: [-2.35, 0, 2.7],
-    engines: ["none", "single-subagent"],
-    explain: {
-      role: "编排决定要不要派生子任务。",
-      without: "没有它，所有工作都挤在同一条循环里。",
-      swap: "默认可以是 none，以后再加单子代理。",
-    },
-  },
-  {
     id: "tools",
     title: "Tools",
-    position: [2.35, 0, 2.7],
+    position: ringPosition(3),
     engines: ["typed-tools", "shell-only"],
     explain: {
       role: "工具真正读写文件、搜索、执行命令。模型只能提出调用。",
@@ -101,7 +86,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "session",
     title: "Session",
-    position: [0, 0, 3.55],
+    position: ringPosition(4),
     engines: ["append-only-log"],
     explain: {
       role: "会话是只追加的日志，也是唯一事实源。",
@@ -109,34 +94,54 @@ export const MODULES: StudioModule[] = [
       swap: "现在的引擎是 append-only-log。",
     },
   },
+  {
+    id: "orchestration",
+    title: "Orchestration",
+    position: ringPosition(5),
+    engines: ["none", "single-subagent"],
+    explain: {
+      role: "编排决定要不要派生子任务。",
+      without: "没有它，所有工作都挤在同一条循环里。",
+      swap: "默认可以是 none，以后再加单子代理。",
+    },
+  },
+  {
+    id: "host",
+    title: "Host",
+    position: ringPosition(6),
+    engines: ["studio-host"],
+    explain: {
+      role: "Host 是工作室外壳，承载画布、面板和以后的运行入口。",
+      without: "没有 Host，模块没有地方被看见和组装。",
+      swap: "这一层 Host 只负责把工作室撑起来，还不跑任务。",
+    },
+  },
 ];
 
 export const PIPE_LINKS: Array<[ModuleId, ModuleId]> = [
   ["context", "loop"],
   ["model", "loop"],
-  ["host", "loop"],
   ["permission", "loop"],
-  ["orchestration", "loop"],
   ["tools", "loop"],
   ["session", "loop"],
-  ["host", "orchestration"],
-  ["permission", "tools"],
+  ["orchestration", "loop"],
+  ["host", "loop"],
 ];
 
 export const PRESETS = [
   {
     id: "default",
-    title: "Autonomous",
+    title: "自主运行",
     modules: MODULES.map((module) => module.id),
   },
   {
     id: "minimal",
-    title: "Minimal",
+    title: "最小组合",
     modules: ["loop", "model", "tools", "session"] as ModuleId[],
   },
   {
     id: "plan-then-act",
-    title: "Plan then act",
+    title: "先计划再执行",
     modules: MODULES.map((module) => module.id),
   },
 ] as const;
