@@ -21,10 +21,10 @@ export type StudioModule = {
   };
 };
 
-const RING = 3.72;
+const RING = 4.06;
 
 function ringPosition(index: number): [number, number, number] {
-  const angle = -Math.PI / 2 + (index * Math.PI * 2) / 7;
+  const angle = -3 * Math.PI / 4 + ((index + 1) * Math.PI * 2) / 7;
   return [Math.cos(angle) * RING, 0, Math.sin(angle) * RING];
 }
 

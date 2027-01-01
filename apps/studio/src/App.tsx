@@ -1,4 +1,25 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, useEffect } from "react";
+import {
+  Orbit,
+  PanelLeft,
+  PanelRight,
+  Scan,
+  Tags,
+  Play,
+  Cpu,
+  Infinity as LoopIcon,
+  Wrench,
+  Layers,
+  ShieldCheck,
+  Workflow,
+  Terminal,
+  ScrollText,
+  Activity,
+  Box,
+  Crosshair,
+  X,
+  Mouse,
+} from "lucide-react";
 import { runLoop } from "../../../src/loop.ts";
 import { mockModel } from "../../../src/model.ts";
 import { SessionLog, type SessionEvent } from "../../../src/session.ts";
@@ -8,10 +29,35 @@ import { StudioScene } from "./StudioScene.tsx";
 
 type RunState = "idle" | "running" | "stopped" | "error";
 
+const icons = {
+  "react-loop": LoopIcon,
+  "mock-model": Cpu,
+  "typed-tools": Wrench,
+  "prune-context": Layers,
+  "allow-ask-deny": ShieldCheck,
+  none: Workflow,
+  "studio-host": Terminal,
+};
+
 export function App() {
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
-  const [presetId, setPresetId] = useState<(typeof PRESETS)[number]["id"]>("default");
+  const [labels, setLabels] = useState(true);
+  const [reset, setReset] = useState(0);
+  function home() {
+    setSelected(null);
+    setHovered(null);
+    setReset((n) => n + 1);
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key === "Escape") home();
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const [leftOpen, setLeftOpen] = useState(() => window.innerWidth >= 1150);
+  const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 850);
+  const [presetId, setPresetId] =
+    useState<(typeof PRESETS)[number]["id"]>("default");
   const [selected, setSelected] = useState<ModuleId | null>(null);
   const [hovered, setHovered] = useState<ModuleId | null>(null);
   const [task, setTask] = useState("修好失败的 add() 测试");
@@ -21,7 +67,50 @@ export function App() {
   const [events, setEvents] = useState<SessionEvent[]>([]);
 
   const preset = PRESETS.find((item) => item.id === presetId) ?? PRESETS[0];
-  const selectedModule = MODULES.find((module) => module.id === selected) ?? null;
+  const selectedModule =
+    MODULES.find((module) => module.id === selected) ?? null;
+
+  const latest = events.at(-1);
+  const activity = running
+    ? latest?.type === "tool_call"
+      ? `模型请求执行 ${latest.name}`
+      : latest?.type === "tool_result"
+        ? `${latest.name} 的结果已写入会话`
+        : "Loop 正在读取任务"
+    : hovered
+      ? `悬停：${hovered}`
+      : selected
+        ? `已选中：${selected}`
+        : "点击模型或标签，查看模块说明。";
+
+  const explanation = selectedModule ? (
+    <section
+      className={rightOpen ? "explain-panel" : "explain"}
+      data-testid="module-explain"
+    >
+      <div className="kicker">{selectedModule.title}</div>
+      <h2>它是干什么的</h2>
+      <p>{selectedModule.explain.role}</p>
+      <h2>没有它会怎样</h2>
+      <p>{selectedModule.explain.without}</p>
+      <h2>这一次它收到了什么、交出了什么</h2>
+      <p>{runSummary(selectedModule.id, events, runStatus)}</p>
+      <h2>你可以把它换成什么</h2>
+      <p>{selectedModule.explain.swap}</p>
+    </section>
+  ) : null;
+
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 850px)");
+    function collapsePanels() {
+      if (narrow.matches) {
+        setLeftOpen(false);
+        setRightOpen(false);
+      }
+    }
+    narrow.addEventListener("change", collapsePanels);
+    return () => narrow.removeEventListener("change", collapsePanels);
+  }, []);
 
   async function startRun() {
     if (running) return;
@@ -32,16 +121,22 @@ export function App() {
     setRunState("running");
     setRunStatus("Loop 正在运行。");
     try {
-      const answer = await runLoop(session, task.trim() || "修好失败的 add() 测试", {
-        askModel: mockModel,
-        executeTool: workspace.executeTool,
-        pauseMs: 550,
-        onUpdate(nextEvents, status) {
-          setEvents([...nextEvents]);
-          setRunState(status === "running" ? "running" : "stopped");
-          setRunStatus(status === "running" ? "Loop 正在运行。" : "Loop 已停止。");
+      const answer = await runLoop(
+        session,
+        task.trim() || "修好失败的 add() 测试",
+        {
+          askModel: mockModel,
+          executeTool: workspace.executeTool,
+          pauseMs: 550,
+          onUpdate(nextEvents, status) {
+            setEvents([...nextEvents]);
+            setRunState(status === "running" ? "running" : "stopped");
+            setRunStatus(
+              status === "running" ? "Loop 正在运行。" : "Loop 已停止。",
+            );
+          },
         },
-      });
+      );
       setRunState("stopped");
       setRunStatus(`Loop 已停止。最终回答：${answer}`);
     } catch (error) {
@@ -57,19 +152,30 @@ export function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">▣</span>
+          <span className="brand-mark">
+            <Orbit size={22} />
+          </span>
           Harness Studio
         </div>
-        <div className="tabs">
-          <span className="tab active">画布</span>
-          <span className="tab">运行</span>
+        <div className="view-title">
+          <Box size={16} /> 3D 工作室 <span>/</span> {preset.title}
         </div>
         <div className="top-actions">
-          <button className="ghost" type="button" disabled>
-            导出
+          <button
+            aria-label="显示模块标签"
+            aria-pressed={labels}
+            title="显示模块标签"
+            onClick={() => {
+              setHovered(null);
+              setLabels(!labels);
+            }}
+          >
+            <Tags size={16} />
+            <span>标签</span>
           </button>
-          <button className="stop" type="button" disabled>
-            停止
+          <button aria-label="重置视角" title="重置视角 (Esc)" onClick={home}>
+            <Scan size={16} />
+            <span>重置视角</span>
           </button>
         </div>
       </header>
@@ -83,33 +189,48 @@ export function App() {
             className="collapse"
             data-testid="collapse-left"
             aria-label={leftOpen ? "收起左侧面板" : "展开左侧面板"}
-            onClick={() => setLeftOpen((open) => !open)}
+            onClick={() => {
+              if (window.innerWidth <= 850) setRightOpen(false);
+              setLeftOpen((open) => !open);
+            }}
           >
-            {leftOpen ? "‹" : "›"}
+            <PanelLeft size={17} />
           </button>
           {leftOpen ? (
             <>
-              <h3>预设</h3>
+              <h3>
+                <Layers size={16} /> 预设
+              </h3>
               {PRESETS.map((item) => (
                 <button
                   key={item.id}
                   className={`preset${item.id === presetId ? " active" : ""}`}
                   onClick={() => {
+                    if (window.innerWidth <= 850) setLeftOpen(false);
                     setPresetId(item.id);
-                    setSelected(null);
+                    home();
                   }}
                 >
-                  <span className={`radio${item.id === presetId ? " on" : ""}`} />
+                  <span
+                    className={`radio${item.id === presetId ? " on" : ""}`}
+                  />
                   {item.title}
                 </button>
               ))}
-              <h3>引擎</h3>
-              {ENGINE_ROWS.map((engine) => (
-                <div key={engine.id} className="engine-row">
-                  <span className="engine-mark">{engine.mark}</span>
-                  {engine.id}
-                </div>
-              ))}
+              <h3>
+                <Cpu size={16} /> 引擎
+              </h3>
+              {ENGINE_ROWS.map((engine) => {
+                const Icon = icons[engine.id];
+                return (
+                  <div key={engine.id} className="engine-row">
+                    <span className="engine-mark">
+                      <Icon size={16} />
+                    </span>
+                    {engine.id}
+                  </div>
+                );
+              })}
             </>
           ) : null}
         </aside>
@@ -120,23 +241,23 @@ export function App() {
             selected={selected}
             hovered={hovered}
             loopActive={running}
+            step={events.length}
+            signal={latest?.type}
+            labels={labels}
+            reset={reset}
             onHover={setHovered}
             onSelect={setSelected}
           />
-          <div className="hint">拖动旋转 · 滚轮缩放 · 右键平移 · 点击模块查看说明</div>
-          {selectedModule && !rightOpen ? (
-            <section className="explain" data-testid="module-explain">
-              <div className="kicker">{selectedModule.title}</div>
-              <h2>它是干什么的</h2>
-              <p>{selectedModule.explain.role}</p>
-              <h2>没有它会怎样</h2>
-              <p>{selectedModule.explain.without}</p>
-              <h2>这一次它收到了什么、交出了什么</h2>
-              <p>{runSummary(selectedModule.id, events, runStatus)}</p>
-              <h2>你可以把它换成什么</h2>
-              <p>{selectedModule.explain.swap}</p>
-            </section>
-          ) : null}
+          {selectedModule ? (
+            <button className="back" onClick={home}>
+              <X size={15} /> 返回全景
+            </button>
+          ) : (
+            <div className="hint">
+              <Mouse size={15} /> 拖动旋转 · 滚轮缩放 · 右键平移
+            </div>
+          )}
+          {selectedModule && !rightOpen ? explanation : null}
         </main>
 
         <aside
@@ -147,15 +268,21 @@ export function App() {
             className="collapse"
             data-testid="collapse-right"
             aria-label={rightOpen ? "收起右侧面板" : "展开右侧面板"}
-            onClick={() => setRightOpen((open) => !open)}
+            onClick={() => {
+              if (window.innerWidth <= 850) setLeftOpen(false);
+              setRightOpen((open) => !open);
+            }}
           >
-            {rightOpen ? "›" : "‹"}
+            <PanelRight size={17} />
           </button>
           {rightOpen ? (
             <>
-              <h3>任务</h3>
+              <h3>
+                <Crosshair size={16} /> 任务
+              </h3>
               <textarea
                 className="task"
+                aria-label="任务内容"
                 value={task}
                 onChange={(event) => setTask(event.target.value)}
               />
@@ -168,6 +295,7 @@ export function App() {
                   void startRun();
                 }}
               >
+                <Play size={15} fill="currentColor" />{" "}
                 {running ? "Loop 运行中" : "开始一次运行"}
               </button>
               <p
@@ -177,7 +305,10 @@ export function App() {
               >
                 {runStatus}
               </p>
-              <h3>会话日志</h3>
+              {explanation}
+              <h3>
+                <ScrollText size={16} /> 会话日志
+              </h3>
               <div className="session-log" data-testid="session-log">
                 {events.length === 0 ? (
                   <span className="log-empty">还没有记录。</span>
@@ -190,27 +321,10 @@ export function App() {
                   ))
                 )}
               </div>
-              <h3>活动</h3>
-              <pre className="activity">
-                {hovered
-                  ? `悬停：${hovered}`
-                  : selected
-                    ? `已选中：${selected}`
-                    : "等待操作。旋转、悬停或点击一个模块。"}
-              </pre>
-              {selectedModule ? (
-                <section className="explain-panel" data-testid="module-explain">
-                  <div className="kicker">{selectedModule.title}</div>
-                  <h2>它是干什么的</h2>
-                  <p>{selectedModule.explain.role}</p>
-                  <h2>没有它会怎样</h2>
-                  <p>{selectedModule.explain.without}</p>
-                  <h2>这一次它收到了什么、交出了什么</h2>
-                  <p>{runSummary(selectedModule.id, events, runStatus)}</p>
-                  <h2>你可以把它换成什么</h2>
-                  <p>{selectedModule.explain.swap}</p>
-                </section>
-              ) : null}
+              <h3>
+                <Activity size={16} /> 活动
+              </h3>
+              <pre className="activity">{activity}</pre>
             </>
           ) : null}
         </aside>
@@ -250,10 +364,15 @@ function runSummary(
   status: string,
 ): string {
   if (events.length === 0) {
-    return "还没运行。点右侧“开始一次运行”，先看 Loop 怎样读会话并停在最终回答。";
+    return "还没运行。点任务面板的“开始一次运行”，先看 Loop 怎样读会话并停在最终回答。";
   }
   if (id === "loop") {
     return `${status} 这一次日志里有 ${events.length} 条记录。`;
   }
-  return "这一次先只让 Loop 跑完。其他模块还没接入运行。";
+  if (id === "session") return `会话已记录 ${events.length} 条事件。`;
+  if (id === "tools")
+    return `已返回 ${events.filter((e) => e.type === "tool_result").length} 次工具结果。`;
+  if (id === "model")
+    return `模拟模型已提出 ${events.filter((e) => e.type === "tool_call").length} 次工具调用。`;
+  return "当前模拟任务未调用此模块。";
 }

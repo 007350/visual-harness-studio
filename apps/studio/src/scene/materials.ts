@@ -201,6 +201,7 @@ export function nameplateTexture(code: string, title: string, accent: string) {
     ctx.fillStyle = "#f7f8f9";
     ctx.fillRect(0, 0, w, 4);
     ctx.fillStyle = "#4f5763";
+    ctx.textBaseline = "middle";
     ctx.font = "700 30px Consolas, 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(code, w - 18, h / 2 + 1);
@@ -334,8 +335,8 @@ export const MAT = {
   }),
   /** 横向拉丝不锈钢 */
   brushed: phys({
-    color: "#a9aeb6",
-    metalness: 1,
+    color: "#c5cdd6",
+    metalness: 0.9,
     roughness: 0.82,
     roughnessMap: getBrushedRoughness(),
     anisotropy: 0.55,
@@ -350,8 +351,8 @@ export const MAT = {
   }),
   /** 石墨色阳极铝 */
   gunmetal: phys({
-    color: "#31363f",
-    metalness: 0.96,
+    color: "#384253",
+    metalness: 0.81,
     roughness: 0.38,
     roughnessMap: getBeadBlast(),
     envMapIntensity: 1.0,

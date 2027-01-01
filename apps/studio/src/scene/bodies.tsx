@@ -1,7 +1,8 @@
+import { Reactor } from "./Reactor.tsx";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { createLoopGeometry, createWrenchGeometry } from "../icons.tsx";
+import { createWrenchGeometry } from "../icons.tsx";
 import type { ModuleId } from "../modules.ts";
 import {
   MAT,
@@ -10,7 +11,6 @@ import {
   chipBoardTexture,
   decalTexture,
   glassMaterial,
-  glowTexture,
   nameplateTexture,
   terminalTexture,
   type Euler3,
@@ -60,7 +60,7 @@ function NameTag({
     <group position={position} rotation={rotation}>
       <mesh geometry={plate} material={MAT.brushed} />
       {texture ? (
-        <mesh position={[0, 0, 0.011]}>
+        <mesh position={[0, 0, 0.0145]}>
           <planeGeometry args={[w, h]} />
           <meshBasicMaterial map={texture} />
         </mesh>
@@ -119,76 +119,9 @@ const LOOP_DECK = turnedGeometry(
 );
 const LOOP_POD = plateGeometry(0.19, 0.16, 0.075, 0.03, 0.008);
 const LOOP_DECOR_RING = new THREE.TorusGeometry(0.885, 0.012, 8, 96);
-const GEM_GEOMETRY = new THREE.LatheGeometry(
-  [
-    [0, -0.46],
-    [0.22, -0.3],
-    [0.44, -0.06],
-    [0.46, 0.08],
-    [0.3, 0.3],
-    [0.14, 0.42],
-    [0, 0.46],
-  ].map(([r, y]) => new THREE.Vector2(r, y)),
-  8,
-);
-const LOOP_SPARKS = Array.from({ length: 5 }, (_, i) => i);
-
-function LoopBody({ active }: { active: boolean }) {
+function LoopBody({ active, step }: { active: boolean; step: number }) {
   const accent = "#2f7fe0";
   const acc = useMemo(() => accentMaterials(accent), []);
-  const core = useRef<THREE.Group>(null);
-  const helix = useRef<THREE.Mesh>(null);
-  const ringA = useRef<THREE.Group>(null);
-  const ringB = useRef<THREE.Group>(null);
-  const halo = useRef<THREE.Mesh>(null);
-  const light = useRef<THREE.PointLight>(null);
-  const helixGeometry = useMemo(() => createLoopGeometry(), []);
-  const gemMaterial = useMemo(() => glassMaterial("#5aa6f5", 0.5, { flatShading: true }), []);
-  const haloMaterial = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        map: glowTexture(accent),
-        transparent: true,
-        opacity: 0.18,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    [],
-  );
-  const helixMaterial = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(accent).lerp(new THREE.Color("#ffffff"), 0.3),
-        emissive: new THREE.Color(accent),
-        emissiveIntensity: 2.4,
-        roughness: 0.3,
-        metalness: 0.1,
-      }),
-    [],
-  );
-
-  useFrame(({ clock }, delta) => {
-    const t = clock.elapsedTime;
-    const wave = 0.5 + Math.sin(t * 1.4) * 0.5;
-    const boost = active ? 0.4 : 0;
-    if (core.current) {
-      core.current.position.y = 0.36 + Math.sin(t * 0.85) * 0.04;
-      core.current.rotation.y = t * 0.16;
-    }
-    if (helix.current) {
-      helix.current.rotation.y = -t * 0.55;
-      helix.current.position.y = Math.sin(t * 1.3) * 0.02;
-    }
-    if (ringA.current) ringA.current.rotation.y = t * 0.46;
-    if (ringB.current) ringB.current.rotation.y = -t * 0.3;
-    if (halo.current) {
-      const material = halo.current.material as THREE.MeshBasicMaterial;
-      material.opacity = THREE.MathUtils.damp(material.opacity, 0.14 + wave * 0.08 + boost * 0.12, 4, delta);
-    }
-    if (helixMaterial) helixMaterial.emissiveIntensity = 1.9 + wave * 0.9 + boost * 0.8;
-    if (light.current) light.current.intensity = 0.35 + wave * 0.3 + boost * 0.4;
-  });
-
   const podAngles = [Math.PI / 4, (Math.PI * 3) / 4, (Math.PI * 5) / 4, (Math.PI * 7) / 4];
 
   return (
@@ -203,9 +136,6 @@ function LoopBody({ active }: { active: boolean }) {
       {/* 台面中央的暗色凹盘 + 呼吸光池 */}
       <mesh position={[0, -0.368, 0]} material={MAT.gunmetal}>
         <cylinderGeometry args={[0.64, 0.64, 0.014, 64]} />
-      </mesh>
-      <mesh ref={halo} position={[0, -0.359, 0]} rotation={[-Math.PI / 2, 0, 0]} material={haloMaterial}>
-        <circleGeometry args={[0.64, 48]} />
       </mesh>
       <RingBolts radius={0.815} y={-0.375} count={4} phase={0} scale={0.68} />
       {/* 四个悬浮发射极 */}
@@ -231,53 +161,7 @@ function LoopBody({ active }: { active: boolean }) {
         </group>
       ))}
 
-      {/* 蓝宝石核心 */}
-      <group ref={core} position={[0, 0.36, 0]}>
-        <mesh geometry={GEM_GEOMETRY} material={gemMaterial} renderOrder={4} />
-        <mesh ref={helix} geometry={helixGeometry} material={helixMaterial} scale={1.08} />
-        {LOOP_SPARKS.map((i) => {
-          const a = (i / LOOP_SPARKS.length) * Math.PI * 2;
-          return (
-            <mesh
-              key={i}
-              position={[Math.cos(a) * 0.17, Math.sin(a * 1.7) * 0.14, Math.sin(a) * 0.17]}
-              material={acc.lamp}
-            >
-              <sphereGeometry args={[0.016, 10, 10]} />
-            </mesh>
-          );
-        })}
-        <pointLight ref={light} position={[0, 0.02, 0]} color="#67a9ff" intensity={0.4} distance={1.6} />
-      </group>
-
-      {/* 双机械环 */}
-      <group position={[0, 0.36, 0]} rotation={[0.4, 0, 0.3]}>
-        <group ref={ringA}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome} castShadow>
-            <torusGeometry args={[0.72, 0.022, 12, 96]} />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={acc.anodized}>
-            <torusGeometry args={[0.72, 0.03, 10, 18, 0.6]} />
-          </mesh>
-          <mesh position={[0.72, 0, 0]} material={MAT.gunmetal}>
-            <boxGeometry args={[0.07, 0.06, 0.11]} />
-          </mesh>
-          <mesh position={[0.72, 0.045, 0]} material={MAT.brass}>
-            <boxGeometry args={[0.032, 0.02, 0.05]} />
-          </mesh>
-        </group>
-      </group>
-      <group position={[0, 0.36, 0]} rotation={[-0.52, 0, -0.36]}>
-        <group ref={ringB}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={MAT.silver} castShadow>
-            <torusGeometry args={[0.78, 0.014, 10, 96]} />
-          </mesh>
-          <mesh position={[-0.78, 0, 0]} material={MAT.brass}>
-            <cylinderGeometry args={[0.05, 0.05, 0.035, 20]} />
-          </mesh>
-        </group>
-      </group>
-
+      <Reactor active={active} step={step} />
       <NameTag code="L-00" title="Loop" accent={accent} w={0.5} position={[0, -0.419, 0.995]} />
     </group>
   );
@@ -1209,12 +1093,14 @@ export function ModuleBody({
   id,
   accent,
   active,
+  step,
 }: {
   id: ModuleId;
   accent: string;
   active: boolean;
+  step: number;
 }) {
-  if (id === "loop") return <LoopBody active={active} />;
+  if (id === "loop") return <LoopBody active={active} step={step} />;
   if (id === "model") return <ModelBody accent={accent} />;
   if (id === "context") return <ContextBody accent={accent} />;
   if (id === "session") return <SessionBody accent={accent} />;
