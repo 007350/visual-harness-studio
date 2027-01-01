@@ -13,23 +13,25 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
   return <SessionIcon />;
 }
 
+export function createLoopGeometry() {
+  const points: THREE.Vector3[] = [];
+  for (let i = 0; i <= 96; i += 1) {
+    const t = (i / 96) * Math.PI * 2;
+    const denom = 1 + Math.sin(t) ** 2;
+    points.push(
+      new THREE.Vector3(
+        (0.34 * Math.cos(t)) / denom,
+        0.02,
+        (0.34 * Math.sin(t) * Math.cos(t)) / denom,
+      ),
+    );
+  }
+  const curve = new THREE.CatmullRomCurve3(points, true);
+  return new THREE.TubeGeometry(curve, 128, 0.028, 12, true);
+}
+
 function LoopIcon() {
-  const geometry = useMemo(() => {
-    const points: THREE.Vector3[] = [];
-    for (let i = 0; i <= 96; i += 1) {
-      const t = (i / 96) * Math.PI * 2;
-      const denom = 1 + Math.sin(t) ** 2;
-      points.push(
-        new THREE.Vector3(
-          (0.34 * Math.cos(t)) / denom,
-          0.02,
-          (0.34 * Math.sin(t) * Math.cos(t)) / denom,
-        ),
-      );
-    }
-    const curve = new THREE.CatmullRomCurve3(points, true);
-    return new THREE.TubeGeometry(curve, 128, 0.028, 12, true);
-  }, []);
+  const geometry = useMemo(() => createLoopGeometry(), []);
 
   return (
     <mesh geometry={geometry}>
@@ -187,34 +189,36 @@ function PermissionIcon() {
   );
 }
 
+export function createWrenchGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.28, -0.035);
+  shape.lineTo(0.08, -0.035);
+  shape.lineTo(0.12, -0.07);
+  shape.lineTo(0.2, -0.07);
+  shape.lineTo(0.2, -0.028);
+  shape.lineTo(0.15, -0.028);
+  shape.lineTo(0.15, 0.028);
+  shape.lineTo(0.2, 0.028);
+  shape.lineTo(0.2, 0.07);
+  shape.lineTo(0.12, 0.07);
+  shape.lineTo(0.08, 0.035);
+  shape.lineTo(-0.28, 0.035);
+  shape.quadraticCurveTo(-0.34, 0.035, -0.34, 0);
+  shape.quadraticCurveTo(-0.34, -0.035, -0.28, -0.035);
+  const hole = new THREE.Path();
+  hole.absarc(-0.27, 0, 0.016, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.028,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.005,
+    bevelSegments: 3,
+  });
+}
+
 function ToolsIcon() {
-  const wrench = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-0.28, -0.035);
-    shape.lineTo(0.08, -0.035);
-    shape.lineTo(0.12, -0.07);
-    shape.lineTo(0.2, -0.07);
-    shape.lineTo(0.2, -0.028);
-    shape.lineTo(0.15, -0.028);
-    shape.lineTo(0.15, 0.028);
-    shape.lineTo(0.2, 0.028);
-    shape.lineTo(0.2, 0.07);
-    shape.lineTo(0.12, 0.07);
-    shape.lineTo(0.08, 0.035);
-    shape.lineTo(-0.28, 0.035);
-    shape.quadraticCurveTo(-0.34, 0.035, -0.34, 0);
-    shape.quadraticCurveTo(-0.34, -0.035, -0.28, -0.035);
-    const hole = new THREE.Path();
-    hole.absarc(-0.27, 0, 0.016, 0, Math.PI * 2, true);
-    shape.holes.push(hole);
-    return new THREE.ExtrudeGeometry(shape, {
-      depth: 0.028,
-      bevelEnabled: true,
-      bevelThickness: 0.006,
-      bevelSize: 0.005,
-      bevelSegments: 3,
-    });
-  }, []);
+  const wrench = useMemo(() => createWrenchGeometry(), []);
 
   return (
     <group rotation={[-Math.PI / 2, 0, 0.35]} position={[0, 0.03, 0]} scale={1.22}>
