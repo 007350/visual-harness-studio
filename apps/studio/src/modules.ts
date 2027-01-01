@@ -74,7 +74,7 @@ export const MODULES: StudioModule[] = [
     explain: {
       role: "权限决定工具能不能跑。",
       without: "没有权限，任何工具调用都会直接执行。",
-      swap: "以后可以对照允许、询问、拒绝，或只读。这一层不闪权限灯。",
+      swap: "可以对照只读和完全放行。这里用门锁演示不同决策，不会更改实际权限。",
     },
   },
   {
@@ -86,7 +86,7 @@ export const MODULES: StudioModule[] = [
     explain: {
       role: "工具真正读写文件、搜索、执行命令。模型只能提出调用。",
       without: "没有工具，模型说要改文件，磁盘上什么也不会变。",
-      swap: "以后可以换成类型化工具或只有 shell。这一层不拆开 Tools。",
+      swap: "这里使用内存中的读写工具，也可以设计成调用 shell 的工具。",
     },
   },
   {
@@ -120,9 +120,9 @@ export const MODULES: StudioModule[] = [
     position: ringPosition(6),
     engines: ["studio-host"],
     explain: {
-      role: "Host 是工作室外壳，承载画布、面板和以后的运行入口。",
+      role: "Host 提供运行入口，并把任务和工具结果显示在终端上。",
       without: "没有 Host，模块没有地方被看见和组装。",
-      swap: "这一层 Host 只负责把工作室撑起来，还不跑任务。",
+      swap: "同一套循环可以接入命令行或浏览器工作室。",
     },
   },
 ];

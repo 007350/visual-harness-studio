@@ -905,13 +905,17 @@ textarea:focus-visible {
     grid-row: 1;
     grid-column: 1;
   }
-  .back { left:50%; transform:translateX(-50%); top:12px }
+  .back {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 12px;
+  }
   .panel.collapsed {
-    position:absolute;
-    top:64px;
-    background:transparent;
-    border:none;
-    box-shadow:none;
+    position: absolute;
+    top: 64px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
     width: 44px;
     padding: 10px 5px;
   }
@@ -919,5 +923,124 @@ textarea:focus-visible {
     font-size: 10px;
     padding: 2px 5px;
     gap: 3px;
+  }
+}
+
+.canvas-wrap {
+  container-type: inline-size;
+}
+.split-control,
+.lesson {
+  position: absolute;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-700);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+  border-radius: 10px;
+}
+.split-control {
+  top: 18px;
+  left: 136px;
+  cursor: pointer;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.split-control[aria-pressed="true"],
+.lesson button.play-demo {
+  background: #175bb6;
+  color: white;
+}
+.lesson {
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 13px;
+  gap: 20px;
+  border-radius: 16px;
+  white-space: nowrap;
+}
+.lesson-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 185px;
+}
+.lesson small {
+  font-size: 11px;
+  color: #2561a6;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+}
+.lesson strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+.lesson-controls {
+  display: flex;
+  gap: 3px;
+}
+.lesson button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink-700);
+  font-size: 13px;
+}
+.lesson button:hover:not(:disabled) {
+  background: #e2effd;
+  color: #175bb6;
+}
+.lesson button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+@container (max-width: 720px) {
+  .canvas-wrap .back {
+    left: 50%;
+    transform: translateX(-100%);
+    top: 12px;
+  }
+  .split-control {
+    left: calc(50% + 6px);
+    top: 12px;
+  }
+  .lesson {
+    bottom: 12px;
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .lesson-copy {
+    min-width: auto;
+  }
+  .lesson strong {
+    font-size: 12px;
+  }
+  .lesson-controls button {
+    min-width: 27px;
+    padding: 3px;
+  }
+  .canvas-wrap .explain {
+    top: 62px;
+    bottom: auto;
+    max-height: 18%;
+    right: 50%;
+    transform: translateX(50%);
+    animation: none;
+    width: 94%;
+  }
+}
+@container (max-width: 345px) {
+  .lesson {
+    flex-direction: column;
   }
 }

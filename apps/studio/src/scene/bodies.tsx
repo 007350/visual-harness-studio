@@ -1,21 +1,12 @@
+import { Layer, useMotion } from "./Motion.tsx";
+import { ComputeDie, Printer, ToolArm, useReadout } from "./Instruments.tsx";
 import { Reactor } from "./Reactor.tsx";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { createWrenchGeometry } from "../icons.tsx";
 import type { ModuleId } from "../modules.ts";
-import {
-  MAT,
-  accentMaterials,
-  canvasTexture,
-  chipBoardTexture,
-  decalTexture,
-  glassMaterial,
-  nameplateTexture,
-  terminalTexture,
-  type Euler3,
-  type Vec3,
-} from "./materials.ts";
+import { MAT, accentMaterials, chipBoardTexture, decalTexture, glassMaterial, nameplateTexture, type Euler3, type Vec3 } from "./materials.ts";
 import {
   BoltSet,
   Cable,
@@ -131,37 +122,36 @@ function LoopBody({ active, step }: { active: boolean; step: number }) {
       {/* 底座顶面刻度环 */}
       <TickRing radius={1.0} y={-0.427} count={72} length={0.07} width={0.012} material={MAT.chrome} longEvery={6} />
       <mesh geometry={LOOP_DECOR_RING} position={[0, -0.427, 0]} rotation={[Math.PI / 2, 0, 0]} material={acc.anodized} />
-      {/* 银色台面 */}
-      <mesh geometry={LOOP_DECK} position={[0, -0.43, 0]} material={MAT.brushed} castShadow receiveShadow />
-      {/* 台面中央的暗色凹盘 + 呼吸光池 */}
-      <mesh position={[0, -0.368, 0]} material={MAT.gunmetal}>
-        <cylinderGeometry args={[0.64, 0.64, 0.014, 64]} />
-      </mesh>
-      <RingBolts radius={0.815} y={-0.375} count={4} phase={0} scale={0.68} />
-      {/* 四个悬浮发射极 */}
-      {podAngles.map((angle) => (
-        <group
-          key={angle}
-          position={[Math.cos(angle) * 0.775, -0.375, Math.sin(angle) * 0.775]}
-          rotation={[0, Math.PI / 2 - angle, 0]}
-        >
-          <mesh geometry={LOOP_POD} position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} castShadow />
-          <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.copper}>
-            <torusGeometry args={[0.052, 0.012, 10, 28]} />
-          </mesh>
-          <mesh position={[0, 0.122, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.copper}>
-            <torusGeometry args={[0.036, 0.01, 10, 24]} />
-          </mesh>
-          <mesh position={[0, 0.14, 0]} material={MAT.blackMetal}>
-            <cylinderGeometry args={[0.02, 0.024, 0.05, 20]} />
-          </mesh>
-          <mesh position={[0, 0.115, -0.056]} material={acc.lamp}>
-            <cylinderGeometry args={[0.011, 0.011, 0.085, 12]} />
-          </mesh>
-        </group>
-      ))}
-
-      <Reactor active={active} step={step} />
+      <Layer height={0.32}>
+        {/* 银色台面 */}
+        <mesh geometry={LOOP_DECK} position={[0, -0.43, 0]} material={MAT.brushed} castShadow receiveShadow />
+        {/* 台面中央的暗色凹盘 + 呼吸光池 */}
+        <mesh position={[0, -0.368, 0]} material={MAT.gunmetal}>
+          <cylinderGeometry args={[0.64, 0.64, 0.014, 64]} />
+        </mesh>
+        <RingBolts radius={0.815} y={-0.375} count={4} phase={0} scale={0.68} />
+        {/* 四个悬浮发射极 */}
+        {podAngles.map((angle) => (
+          <group key={angle} position={[Math.cos(angle) * 0.775, -0.375, Math.sin(angle) * 0.775]} rotation={[0, Math.PI / 2 - angle, 0]}>
+            <mesh geometry={LOOP_POD} position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} castShadow />
+            <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.copper}>
+              <torusGeometry args={[0.052, 0.012, 10, 28]} />
+            </mesh>
+            <mesh position={[0, 0.122, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.copper}>
+              <torusGeometry args={[0.036, 0.01, 10, 24]} />
+            </mesh>
+            <mesh position={[0, 0.14, 0]} material={MAT.blackMetal}>
+              <cylinderGeometry args={[0.02, 0.024, 0.05, 20]} />
+            </mesh>
+            <mesh position={[0, 0.115, -0.056]} material={acc.lamp}>
+              <cylinderGeometry args={[0.011, 0.011, 0.085, 12]} />
+            </mesh>
+          </group>
+        ))}
+      </Layer>
+      <Layer height={0.74}>
+        <Reactor active={active} step={step} />
+      </Layer>
       <NameTag code="L-00" title="Loop" accent={accent} w={0.5} position={[0, -0.419, 0.995]} />
     </group>
   );
@@ -217,37 +207,42 @@ function ModelBody({ accent }: { accent: string }) {
       <mesh geometry={MODEL_BASE} position={[0, -0.463, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} castShadow receiveShadow />
       {/* 镀金 PGA 针脚阵列 */}
       <Instanced geometry={MODEL_PIN} material={pinsMaterial} items={MODEL_PINS} />
-      {/* 插座框 */}
-      <mesh geometry={MODEL_SOCKET} position={[0, -0.384, 0]} material={MAT.shellCool} castShadow receiveShadow />
-      <BoltSet items={MODEL_SOCKET_BOLTS} material={MAT.chrome} />
-      {/* 基板内芯：深紫阻焊 + 金走线 */}
-      <mesh geometry={MODEL_SUBSTRATE} position={[0, -0.41, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.blackMetal} />
-      {board ? (
-        <mesh position={[0, -0.392, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.9, 0.9]} />
-          <meshBasicMaterial map={board} />
-        </mesh>
-      ) : null}
-      {/* 贴片电容两排 */}
-      <SmdRow count={5} spacing={0.088} position={[0, -0.377, 0.365]} />
-      <SmdRow count={5} spacing={0.088} position={[0, -0.377, -0.365]} />
-      <SmdRow count={5} spacing={0.088} position={[0.365, -0.377, 0]} rotation={[0, Math.PI / 2, 0]} />
-      <SmdRow count={5} spacing={0.088} position={[-0.365, -0.377, 0]} rotation={[0, Math.PI / 2, 0]} />
-      {/* 均热顶盖（IHS） */}
-      <mesh geometry={MODEL_IHS} position={[0, -0.333, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
-      <mesh geometry={MODEL_LIP} position={[0, -0.257, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.chrome} castShadow />
-      <Decal texture={ihsText} w={0.42} h={0.131} position={[0, -0.2395, 0.01]} />
-      {/* 角落定位点 */}
-      {[
-        [-0.25, 0.25],
-        [0.25, 0.25],
-        [-0.25, -0.25],
-        [0.25, -0.25],
-      ].map(([x, z]) => (
-        <mesh key={`${x}-${z}`} position={[x, -0.24, z]} material={acc.anodized}>
-          <cylinderGeometry args={[0.018, 0.018, 0.004, 14]} />
-        </mesh>
-      ))}
+      <Layer height={0.3}>
+        {/* 插座框 */}
+        <mesh geometry={MODEL_SOCKET} position={[0, -0.384, 0]} material={MAT.shellCool} castShadow receiveShadow />
+        <BoltSet items={MODEL_SOCKET_BOLTS} material={MAT.chrome} />
+        {/* 基板内芯：深紫阻焊 + 金走线 */}
+        <mesh geometry={MODEL_SUBSTRATE} position={[0, -0.41, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.blackMetal} />
+        {board ? (
+          <mesh position={[0, -0.392, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.9, 0.9]} />
+            <meshBasicMaterial map={board} />
+          </mesh>
+        ) : null}
+        {/* 贴片电容两排 */}
+        <SmdRow count={5} spacing={0.088} position={[0, -0.377, 0.365]} />
+        <SmdRow count={5} spacing={0.088} position={[0, -0.377, -0.365]} />
+        <SmdRow count={5} spacing={0.088} position={[0.365, -0.377, 0]} rotation={[0, Math.PI / 2, 0]} />
+        <SmdRow count={5} spacing={0.088} position={[-0.365, -0.377, 0]} rotation={[0, Math.PI / 2, 0]} />
+      </Layer>
+      <Layer height={0.62}>
+        {/* 均热顶盖（IHS） */}
+        <mesh geometry={MODEL_IHS} position={[0, -0.333, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
+        <mesh geometry={MODEL_LIP} position={[0, -0.257, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.chrome} castShadow />
+        <Decal texture={ihsText} w={0.42} h={0.131} position={[0, -0.2395, 0.01]} />
+        <ComputeDie />
+        {/* 角落定位点 */}
+        {[
+          [-0.25, 0.25],
+          [0.25, 0.25],
+          [-0.25, -0.25],
+          [0.25, -0.25],
+        ].map(([x, z]) => (
+          <mesh key={`${x}-${z}`} position={[x, -0.24, z]} material={acc.anodized}>
+            <cylinderGeometry args={[0.018, 0.018, 0.004, 14]} />
+          </mesh>
+        ))}
+      </Layer>
       {/* 压紧杆 */}
       <mesh position={[-0.01, -0.3, 0.507]} rotation={[0, 0, Math.PI / 2]} material={MAT.chrome} castShadow>
         <cylinderGeometry args={[0.02, 0.02, 1.02, 18]} />
@@ -312,18 +307,33 @@ function ContextBody({ accent }: { accent: string }) {
     [],
   );
 
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
+  const { demo, events, separated } = useMotion();
+  useFrame((_, dt) => {
     sheets.current.forEach((group, index) => {
       if (!group) return;
-      group.position.y = CTX_SHEET_LEVELS[index] + Math.sin(t * 0.85 + index * 0.9) * 0.014;
-      group.position.z = (index - 2) * 0.05 + Math.sin(t * 0.5 + index * 1.3) * 0.018;
+      const compressed = demo && demo.stage >= 1;
+      const eject = demo?.stage === 2 && index === 4;
+      const focus = demo ? demo.stage === 0 && index === 4 : events.length > 0 && index === (events.length - 1) % 5;
+      const level = compressed ? -0.31 + index * 0.079 : CTX_SHEET_LEVELS[index];
+      const depth = eject ? 0.78 : focus ? 0.29 : (index - 2) * 0.05;
+      group.position.y = THREE.MathUtils.damp(group.position.y, level + (separated ? index * 0.155 : 0), 6, dt);
+      group.position.z = THREE.MathUtils.damp(group.position.z, depth, 6, dt);
     });
   });
 
   const postGeometry = useMemo(() => new THREE.CylinderGeometry(0.03, 0.03, 0.8, 20), []);
   const collarGeometry = useMemo(
-    () => turnedGeometry([[0, 0], [0.055, 0], [0.055, 0.034], [0.042, 0.044], [0, 0.044]], 28),
+    () =>
+      turnedGeometry(
+        [
+          [0, 0],
+          [0.055, 0],
+          [0.055, 0.034],
+          [0.042, 0.044],
+          [0, 0.044],
+        ],
+        28,
+      ),
     [],
   );
   const collarItems: InstanceItem[] = CTX_POSTS.map(([x, , z]) => ({ p: [x, -0.422, z] }));
@@ -336,11 +346,34 @@ function ContextBody({ accent }: { accent: string }) {
       {/* 导柱与法兰 */}
       <Instanced geometry={postGeometry} material={MAT.chrome} items={postItems} />
       <Instanced geometry={collarGeometry} material={MAT.gunmetal} items={collarItems} />
-      {/* 顶部分体压条：两侧 + 后侧，前侧敞开露出玻璃叠层 */}
-      <mesh geometry={CTX_CLAMP_SIDE} position={[-0.645, 0.403, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
-      <mesh geometry={CTX_CLAMP_SIDE} position={[0.645, 0.403, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
-      <mesh geometry={CTX_CLAMP_REAR} position={[0, 0.403, -0.42]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
-      <BoltSet items={frameBolts} material={MAT.chrome} />
+      <Layer height={0.78}>
+        {/* 顶部分体压条：两侧 + 后侧，前侧敞开露出玻璃叠层 */}
+        <mesh
+          geometry={CTX_CLAMP_SIDE}
+          position={[-0.645, 0.403, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          material={MAT.brushed}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          geometry={CTX_CLAMP_SIDE}
+          position={[0.645, 0.403, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          material={MAT.brushed}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          geometry={CTX_CLAMP_REAR}
+          position={[0, 0.403, -0.42]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          material={MAT.brushed}
+          castShadow
+          receiveShadow
+        />
+        <BoltSet items={frameBolts} material={MAT.chrome} />
+      </Layer>
       {/* 导柱内侧灯条 */}
       {CTX_POSTS.map(([x, , z]) => (
         <mesh key={`${x}-${z}`} position={[x * 0.955, 0.0, z * 0.9]} material={acc.lamp}>
@@ -357,6 +390,15 @@ function ContextBody({ accent }: { accent: string }) {
           position={[0, level, (index - 2) * 0.05]}
         >
           <mesh geometry={CTX_SHEET} rotation={[-Math.PI / 2, 0, 0]} material={glass[index]} renderOrder={2} />
+          <mesh position={[0, 0.002, 0.317]}>
+            <boxGeometry args={[1.02, 0.013, 0.012]} />
+            <meshBasicMaterial color="#54defa" />
+          </mesh>
+          {[0, 1, 2].map((j) => (
+            <mesh key={j} position={[-0.26, 0.019, 0.08 * j - 0.11]} material={acc.anodized}>
+              <boxGeometry args={[0.18 + j * 0.084, 0.006, 0.025]} />
+            </mesh>
+          ))}
           {/* 玻片前缘的磨砂标签条与金属夹 */}
           <mesh geometry={CTX_STRIP} position={[0.26, 0.022, 0.305]} material={index % 2 === 0 ? acc.painted : acc.anodized} renderOrder={3} />
           <mesh geometry={CTX_CLIP} position={[-0.05, 0.022, 0.303]} material={MAT.gunmetal} renderOrder={3} />
@@ -368,7 +410,7 @@ function ContextBody({ accent }: { accent: string }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Session：可抽取的存储卡匣                                            */
+/* Session：事件纸带打印机                                            */
 /* ------------------------------------------------------------------ */
 
 const SESSION_BASE = plateGeometry(1.4, 1.12, 0.05, 0.06, 0.014);
@@ -376,44 +418,8 @@ const SESSION_DECK = plateGeometry(1.22, 0.94, 0.014, 0.04, 0.006);
 const SESSION_WALL = plateGeometry(0.82, 0.42, 0.05, 0.035, 0.012);
 const SESSION_REAR = plateGeometry(0.98, 0.42, 0.05, 0.04, 0.012);
 const SESSION_COVER = plateGeometry(0.9, 0.44, 0.03, 0.04, 0.012);
-const SESSION_CARD = plateGeometry(0.78, 0.96, 0.028, 0.04, 0.01);
-const SESSION_PAD = new THREE.BoxGeometry(0.05, 0.006, 0.085);
-const SESSION_PADS: InstanceItem[] = Array.from({ length: 8 }, (_, i) => ({
-  p: [-0.245 + i * 0.07, 0.029, 0.37],
-}));
-
-function sessionLabelTexture() {
-  return canvasTexture("session-card-label", 512, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#f6f6f4";
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#c9ccd1";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = "#e2578b";
-    ctx.fillRect(0, 0, w, 62);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 34px 'Segoe UI', Arial, sans-serif";
-    ctx.textBaseline = "middle";
-    ctx.fillText("SESSION", 26, 33);
-    ctx.font = "600 24px Consolas, 'Courier New', monospace";
-    ctx.textAlign = "right";
-    ctx.fillText("LOG-04", w - 26, 33);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#2b3038";
-    ctx.font = "600 24px Consolas, 'Courier New', monospace";
-    ["task     append-only", "event#   0006", "state    final"].forEach((line, index) => {
-      ctx.fillText(line, 28, 104 + index * 40);
-    });
-    ctx.fillStyle = "#8a929d";
-    ctx.font = "500 18px Consolas, 'Courier New', monospace";
-    ctx.fillText("REMOVABLE LOG CARD  ·  DO NOT FORMAT", 28, h - 26);
-  });
-}
-
 function SessionBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
-  const card = useRef<THREE.Group>(null);
-  const label = useMemo(() => sessionLabelTexture(), []);
   const coverBolts: InstanceItem[] = [
     { p: [-0.38, 0.058, -0.41], s: 0.6 },
     { p: [0.38, 0.058, -0.41], s: 0.6 },
@@ -427,51 +433,49 @@ function SessionBody({ accent }: { accent: string }) {
     { p: [-0.51, -0.08, 0.1], r: FACE_ROT.left, s: 0.62 },
   ];
 
-  useFrame(({ clock }) => {
-    if (!card.current) return;
-    card.current.position.z = 0.16 + Math.sin(clock.elapsedTime * 0.55) * 0.045;
-  });
-
   return (
     <group>
       <mesh geometry={SESSION_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
       <mesh geometry={SESSION_DECK} position={[0, -0.416, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} />
-      {/* 卡匣外壳：左右墙 + 后墙 + 顶盖 */}
-      <mesh geometry={SESSION_WALL} position={[-0.47, -0.212, -0.05]} rotation={[0, Math.PI / 2, 0]} material={MAT.brushed} castShadow receiveShadow />
-      <mesh geometry={SESSION_WALL} position={[0.47, -0.212, -0.05]} rotation={[0, Math.PI / 2, 0]} material={MAT.brushed} castShadow receiveShadow />
-      <mesh geometry={SESSION_REAR} position={[0, -0.212, -0.46]} material={MAT.shellCool} castShadow />
-      <mesh geometry={SESSION_COVER} position={[0, 0.028, -0.24]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
-      <BoltSet items={coverBolts} material={MAT.chrome} />
-      <BoltSet items={wallBolts} material={MAT.chrome} />
+      <Layer height={0.24}>
+        {/* 卡匣外壳：左右墙 + 后墙 + 顶盖 */}
+        <mesh
+          geometry={SESSION_WALL}
+          position={[-0.47, -0.212, -0.05]}
+          rotation={[0, Math.PI / 2, 0]}
+          material={MAT.brushed}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          geometry={SESSION_WALL}
+          position={[0.47, -0.212, -0.05]}
+          rotation={[0, Math.PI / 2, 0]}
+          material={MAT.brushed}
+          castShadow
+          receiveShadow
+        />
+        <mesh geometry={SESSION_REAR} position={[0, -0.212, -0.46]} material={MAT.shellCool} castShadow />
+        <mesh
+          geometry={SESSION_COVER}
+          position={[0, 0.028, -0.24]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          material={MAT.shell}
+          castShadow
+          receiveShadow
+        />
+        <BoltSet items={coverBolts} material={MAT.chrome} />
+        <BoltSet items={wallBolts} material={MAT.chrome} />
+      </Layer>
       {/* 卡口导轨 */}
       {[-0.33, 0.33].map((x) => (
         <mesh key={x} position={[x, -0.396, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome}>
           <cylinderGeometry args={[0.013, 0.013, 0.84, 14]} />
         </mesh>
       ))}
-      {/* 可抽取存储卡 */}
-      <group ref={card} position={[0, -0.35, 0.16]}>
-        <mesh geometry={SESSION_CARD} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
-        <Decal texture={label} w={0.42} h={0.21} position={[-0.08, 0.030, -0.14]} opacity={0.96} />
-        <Instanced geometry={SESSION_PAD} material={MAT.gold} items={SESSION_PADS} />
-        {/* 玫红色边条 */}
-        <mesh position={[0.35, 0.03, 0.02]} material={acc.anodized}>
-          <boxGeometry args={[0.028, 0.006, 0.66]} />
-        </mesh>
-        {/* 写保护滑块 */}
-        <mesh position={[-0.3, 0.03, 0.2]} material={MAT.gunmetal}>
-          <boxGeometry args={[0.085, 0.02, 0.045]} />
-        </mesh>
-        {/* 拉手 */}
-        <mesh position={[0, 0.062, 0.54]} rotation={[0, 0, Math.PI / 2]} material={MAT.chrome} castShadow>
-          <cylinderGeometry args={[0.022, 0.022, 0.46, 18]} />
-        </mesh>
-        {[-0.17, 0.17].map((x) => (
-          <mesh key={x} position={[x, 0.05, 0.5]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome}>
-            <cylinderGeometry args={[0.016, 0.016, 0.07, 14]} />
-          </mesh>
-        ))}
-      </group>
+      <Layer height={0.63}>
+        <Printer />
+      </Layer>
       {/* 弹出按钮 + 状态灯 */}
       <group position={[0.5, -0.422, 0.42]}>
         <mesh position={[0, 0.012, 0]} material={MAT.brass}>
@@ -532,26 +536,30 @@ function ToolsBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
   const bigGear = useRef<THREE.Group>(null);
   const smallGear = useRef<THREE.Group>(null);
-  const shoulder = useRef<THREE.Group>(null);
-  const elbow = useRef<THREE.Group>(null);
-
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    if (bigGear.current) bigGear.current.rotation.y = t * 0.35;
-    if (smallGear.current) smallGear.current.rotation.y = -t * 0.35 * (18 / 11) + 0.3;
-    if (shoulder.current) shoulder.current.rotation.y = -0.3 + Math.sin(t * 0.7) * 0.3;
-    if (elbow.current) elbow.current.rotation.y = 0.85 + Math.sin(t * 0.7 + 0.9) * 0.38;
+  const { demo, running, events } = useMotion();
+  const machining = demo ? demo.stage === 1 : running && events.at(-1)?.type === "tool_call";
+  useFrame((_, dt) => {
+    if (!bigGear.current || !smallGear.current) return;
+    bigGear.current.rotation.y += dt * (machining ? 3.2 : 0.09);
+    smallGear.current.rotation.y = (-bigGear.current.rotation.y * 18) / 11 + 0.3;
   });
 
   return (
     <group>
       <mesh geometry={TOOLS_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
       <mesh geometry={TOOLS_MAT} position={[0, -0.408, -0.05]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.rubber} receiveShadow />
-      <mesh geometry={TOOLS_FRAME} position={[0, -0.383, -0.05]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
+      <mesh
+        geometry={TOOLS_FRAME}
+        position={[0, -0.383, -0.05]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={MAT.brushed}
+        castShadow
+        receiveShadow
+      />
 
       {/* 扳手 */}
-      <group position={[-0.26, -0.366, 0.22]} rotation={[0, 0.55, 0]}>
-        <mesh geometry={TOOLS_WRENCH} rotation={[-Math.PI / 2, 0, 0]} scale={1.35} material={MAT.chrome} castShadow />
+      <group position={[-0.32, -0.366, 0.16]} rotation={[0, 0.55, 0]}>
+        <mesh geometry={TOOLS_WRENCH} rotation={[-Math.PI / 2, 0, 0]} scale={1.35} material={MAT.brushed} castShadow />
       </group>
 
       {/* 螺丝刀 */}
@@ -568,56 +576,34 @@ function ToolsBody({ accent }: { accent: string }) {
         </mesh>
       </group>
 
-      {/* 啮合齿轮组 */}
-      <group ref={bigGear} position={[0.26, -0.363, -0.16]}>
-        <mesh geometry={TOOLS_BIG_GEAR} rotation={[-Math.PI / 2, 0, 0]} material={MAT.silver} castShadow />
-        <mesh position={[0, 0.036, 0]} material={MAT.brass}>
-          <cylinderGeometry args={[0.05, 0.05, 0.03, 20]} />
-        </mesh>
-      </group>
-      <group ref={smallGear} position={[0.44, -0.363, -0.4]}>
-        <mesh geometry={TOOLS_SMALL_GEAR} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brass} castShadow />
-        <mesh position={[0, 0.036, 0]} material={MAT.gunmetal}>
-          <cylinderGeometry args={[0.035, 0.035, 0.025, 18]} />
-        </mesh>
-      </group>
-
+      <Layer height={0.31}>
+        {/* 啮合齿轮组 */}
+        <group ref={bigGear} position={[0.26, -0.363, -0.16]}>
+          <mesh geometry={TOOLS_BIG_GEAR} rotation={[-Math.PI / 2, 0, 0]} material={MAT.silver} castShadow />
+          <mesh position={[0, 0.036, 0]} material={MAT.brass}>
+            <cylinderGeometry args={[0.05, 0.05, 0.03, 20]} />
+          </mesh>
+        </group>
+        <group ref={smallGear} position={[0.44, -0.363, -0.4]}>
+          <mesh geometry={TOOLS_SMALL_GEAR} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brass} castShadow />
+          <mesh position={[0, 0.036, 0]} material={MAT.gunmetal}>
+            <cylinderGeometry args={[0.035, 0.035, 0.025, 18]} />
+          </mesh>
+        </group>
+      </Layer>
       {/* 六角螺母 */}
       <mesh geometry={TOOLS_NUT} position={[0.58, TOOLS_M + 0.026, 0.02]} rotation={[-Math.PI / 2, 0.4, 0]} material={MAT.brass} castShadow />
-      <mesh geometry={TOOLS_NUT_SMALL} position={[0.5, TOOLS_M + 0.022, 0.15]} rotation={[-Math.PI / 2, 0.1, 0]} material={MAT.silver} castShadow />
+      <mesh
+        geometry={TOOLS_NUT_SMALL}
+        position={[0.5, TOOLS_M + 0.022, 0.15]}
+        rotation={[-Math.PI / 2, 0.1, 0]}
+        material={MAT.silver}
+        castShadow
+      />
 
-      {/* 微型机械臂 */}
-      <group position={[0.52, TOOLS_M, 0.3]}>
-        <mesh position={[0, 0.03, 0]} material={MAT.gunmetal} castShadow>
-          <cylinderGeometry args={[0.085, 0.095, 0.06, 24]} />
-        </mesh>
-        <mesh position={[0, 0.064, 0]} material={MAT.brass}>
-          <cylinderGeometry args={[0.052, 0.052, 0.012, 20]} />
-        </mesh>
-        <group ref={shoulder} position={[0, 0.065, 0]} rotation={[0, 2.55, 0]}>
-          <mesh position={[0, 0.02, 0]} material={MAT.chrome}>
-            <cylinderGeometry args={[0.032, 0.032, 0.075, 18]} />
-          </mesh>
-          <mesh position={[0.115, 0.028, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.silver} castShadow>
-            <boxGeometry args={[0.23, 0.055, 0.028]} />
-          </mesh>
-          <group ref={elbow} position={[0.23, 0, 0]} rotation={[0, 0.85, 0]}>
-            <mesh position={[0, 0.028, 0]} material={MAT.chrome}>
-              <cylinderGeometry args={[0.026, 0.026, 0.07, 16]} />
-            </mesh>
-            <mesh position={[0.095, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.silver} castShadow>
-              <boxGeometry args={[0.19, 0.045, 0.024]} />
-            </mesh>
-            <mesh position={[0.2, 0.03, 0.028]} rotation={[-Math.PI / 2, 0, 0]} material={acc.anodized}>
-              <boxGeometry args={[0.07, 0.028, 0.02]} />
-            </mesh>
-            <mesh position={[0.2, 0.03, -0.028]} rotation={[-Math.PI / 2, 0, 0]} material={acc.anodized}>
-              <boxGeometry args={[0.07, 0.028, 0.02]} />
-            </mesh>
-          </group>
-        </group>
-      </group>
-
+      <Layer height={0.64}>
+        <ToolArm />
+      </Layer>
       <NameTag code="T-04" title="Tools" accent={accent} w={0.48} position={[0, -0.411, 0.61]} />
     </group>
   );
@@ -667,16 +653,17 @@ function PermissionBody({ accent }: { accent: string }) {
   const handle = useRef<THREE.Group>(null);
   const beacon = useRef<THREE.Mesh>(null);
   const beaconMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffb43c").multiplyScalar(2) }), []);
-  const beaconBase = useMemo(() => new THREE.Color("#ffb43c").multiplyScalar(1.8), []);
-
-  useFrame(({ clock }) => {
+  const { demo } = useMotion();
+  const door = useRef<THREE.Group>(null);
+  const open = demo?.stage === 1;
+  const denied = demo?.stage === 2;
+  useFrame(({ clock }, dt) => {
+    if (!dial.current || !handle.current || !door.current) return;
     const t = clock.elapsedTime;
-    if (dial.current) dial.current.rotation.z = Math.sin(t * 0.45) * 0.7;
-    if (handle.current) handle.current.rotation.z = Math.sin(t * 0.35 + 1.2) * 0.24;
-    if (beaconMat) {
-      const wave = 0.5 + Math.sin(t * 2.2) * 0.5;
-      beaconMat.color.copy(beaconBase).multiplyScalar(0.9 + wave * 1.1);
-    }
+    dial.current.rotation.z = THREE.MathUtils.damp(dial.current.rotation.z, open ? 2.4 : denied ? -0.5 : 0, 7, dt);
+    handle.current.rotation.z = THREE.MathUtils.damp(handle.current.rotation.z, open ? 1.24 : 0, 8, dt);
+    door.current.rotation.y = THREE.MathUtils.damp(door.current.rotation.y, open && handle.current.rotation.z > 0.92 ? -1.08 : 0, 6, dt);
+    beaconMat.color.set(open ? "#21ec99" : denied ? "#ff243c" : "#ffb43c").multiplyScalar(2 + Math.sin(t * 5));
   });
 
   return (
@@ -685,101 +672,114 @@ function PermissionBody({ accent }: { accent: string }) {
       <mesh geometry={PERM_DECK} position={[0, -0.393, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
       {/* 舱体 */}
       <mesh geometry={VAULT_BODY} position={[0, 0.077, -0.07]} material={MAT.shell} castShadow receiveShadow />
-      <mesh geometry={VAULT_CAP} position={[-0.06, 0.545, -0.07]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow />
-      <BoltSet
-        items={[
-          { p: [-0.34, 0.563, -0.26], s: 0.55 },
-          { p: [0.28, 0.563, -0.26], s: 0.55 },
-          { p: [-0.34, 0.563, 0.08], s: 0.55 },
-          { p: [0.28, 0.563, 0.08], s: 0.55 },
-        ]}
-        material={MAT.chrome}
-      />
+      <Layer height={0.43}>
+        <mesh geometry={VAULT_CAP} position={[-0.06, 0.545, -0.07]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow />
+        <BoltSet
+          items={[
+            { p: [-0.34, 0.563, -0.26], s: 0.55 },
+            { p: [0.28, 0.563, -0.26], s: 0.55 },
+            { p: [-0.34, 0.563, 0.08], s: 0.55 },
+            { p: [0.28, 0.563, 0.08], s: 0.55 },
+          ]}
+          material={MAT.chrome}
+        />
+      </Layer>
       {/* 门缝暗槽 + 不锈钢门板 */}
       <mesh geometry={VAULT_SEAM} position={[0, 0.077, 0.322]} material={MAT.recess} />
-      <mesh geometry={VAULT_DOOR} position={[0, 0.077, 0.372]} material={MAT.brushed} castShadow receiveShadow />
-      <BoltSet items={PERM_DOOR_BOLTS} material={MAT.chrome} />
+      <mesh position={[0, 0.077, 0.347]} material={MAT.blackMetal}>
+        <boxGeometry args={[0.82, 0.74, 0.012]} />
+      </mesh>
+      <mesh position={[0, 0.077, 0.355]} material={beaconMat}>
+        <boxGeometry args={[0.48, 0.035, 0.012]} />
+      </mesh>
+      <Layer height={0.14} front={0.32}>
+        <group position={[-0.515, 0, 0.36]} ref={door}>
+          <group position={[0.515, 0, -0.36]}>
+            <mesh geometry={VAULT_DOOR} position={[0, 0.077, 0.372]} material={MAT.brushed} castShadow receiveShadow />
+            <BoltSet items={PERM_DOOR_BOLTS} material={MAT.chrome} />
 
-      {/* 铰链 */}
-      {[0.36, -0.2].map((y) => (
-        <group key={y} position={[-0.515, y, 0.36]}>
-          <mesh material={MAT.chrome} castShadow>
-            <cylinderGeometry args={[0.034, 0.034, 0.18, 18]} />
-          </mesh>
-          <mesh position={[0, 0.07, 0]} material={MAT.brass}>
-            <cylinderGeometry args={[0.042, 0.042, 0.025, 18]} />
-          </mesh>
-          <mesh position={[0, -0.07, 0]} material={MAT.brass}>
-            <cylinderGeometry args={[0.042, 0.042, 0.025, 18]} />
-          </mesh>
-          <mesh position={[0.035, 0, -0.06]} material={MAT.gunmetal}>
-            <boxGeometry args={[0.06, 0.13, 0.13]} />
-          </mesh>
-        </group>
-      ))}
+            {/* 铰链 */}
+            {[0.36, -0.2].map((y) => (
+              <group key={y} position={[-0.515, y, 0.36]}>
+                <mesh material={MAT.chrome} castShadow>
+                  <cylinderGeometry args={[0.034, 0.034, 0.18, 18]} />
+                </mesh>
+                <mesh position={[0, 0.07, 0]} material={MAT.brass}>
+                  <cylinderGeometry args={[0.042, 0.042, 0.025, 18]} />
+                </mesh>
+                <mesh position={[0, -0.07, 0]} material={MAT.brass}>
+                  <cylinderGeometry args={[0.042, 0.042, 0.025, 18]} />
+                </mesh>
+                <mesh position={[0.035, 0, -0.06]} material={MAT.gunmetal}>
+                  <boxGeometry args={[0.06, 0.13, 0.13]} />
+                </mesh>
+              </group>
+            ))}
 
-      {/* 刻度环（门板上） */}
-      <Instanced geometry={PERM_BOLT_GEO} material={MAT.blackMetal} items={PERM_DOOR_TICKS} castShadow={false} />
+            {/* 刻度环（门板上） */}
+            <Instanced geometry={PERM_BOLT_GEO} material={MAT.blackMetal} items={PERM_DOOR_TICKS} castShadow={false} />
 
-      {/* 机械密码转盘 */}
-      <group position={[-0.14, 0.1, 0.417]}>
-        <mesh position={[0, 0, 0.006]} material={MAT.chrome}>
-          <torusGeometry args={[0.218, 0.02, 12, 56]} />
-        </mesh>
-        <group ref={dial}>
-          <mesh geometry={PERM_WHEEL} position={[0, 0, 0.03]} material={MAT.gunmetal} castShadow />
-          <mesh position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass} castShadow>
-            <cylinderGeometry args={[0.125, 0.125, 0.04, 36]} />
-          </mesh>
-          <Instanced geometry={PERM_BOLT_GEO} material={MAT.blackMetal} items={PERM_DIAL_TICKS} castShadow={false} />
-          <mesh position={[0, 0.082, 0.076]} material={acc.painted}>
-            <boxGeometry args={[0.016, 0.042, 0.006]} />
-          </mesh>
-          <mesh position={[0, 0, 0.085]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome}>
-            <cylinderGeometry args={[0.026, 0.03, 0.03, 20]} />
-          </mesh>
-        </group>
-      </group>
-
-      {/* 三辐把手 */}
-      <group position={[0.3, 0.06, 0.417]}>
-        <group ref={handle}>
-          <mesh position={[0, 0, 0.028]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome} castShadow>
-            <cylinderGeometry args={[0.07, 0.075, 0.05, 28]} />
-          </mesh>
-          <mesh position={[0, 0, 0.03]} material={MAT.chrome}>
-            <torusGeometry args={[0.2, 0.02, 10, 40]} />
-          </mesh>
-          {[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((angle) => (
-            <group key={angle} rotation={[0, 0, angle + 0.5]}>
-              <mesh geometry={PERM_SPOKE} position={[0.115, 0, 0.03]} material={MAT.silver} castShadow />
+            {/* 机械密码转盘 */}
+            <group position={[-0.14, 0.1, 0.417]}>
+              <mesh position={[0, 0, 0.006]} material={MAT.chrome}>
+                <torusGeometry args={[0.218, 0.02, 12, 56]} />
+              </mesh>
+              <group ref={dial}>
+                <mesh geometry={PERM_WHEEL} position={[0, 0, 0.03]} material={MAT.gunmetal} castShadow />
+                <mesh position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass} castShadow>
+                  <cylinderGeometry args={[0.125, 0.125, 0.04, 36]} />
+                </mesh>
+                <Instanced geometry={PERM_BOLT_GEO} material={MAT.blackMetal} items={PERM_DIAL_TICKS} castShadow={false} />
+                <mesh position={[0, 0.082, 0.076]} material={acc.painted}>
+                  <boxGeometry args={[0.016, 0.042, 0.006]} />
+                </mesh>
+                <mesh position={[0, 0, 0.085]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome}>
+                  <cylinderGeometry args={[0.026, 0.03, 0.03, 20]} />
+                </mesh>
+              </group>
             </group>
-          ))}
+
+            {/* 三辐把手 */}
+            <group position={[0.3, 0.06, 0.417]}>
+              <group ref={handle}>
+                <mesh position={[0, 0, 0.028]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome} castShadow>
+                  <cylinderGeometry args={[0.07, 0.075, 0.05, 28]} />
+                </mesh>
+                <mesh position={[0, 0, 0.03]} material={MAT.chrome}>
+                  <torusGeometry args={[0.2, 0.02, 10, 40]} />
+                </mesh>
+                {[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((angle) => (
+                  <group key={angle} rotation={[0, 0, angle + 0.5]}>
+                    <mesh geometry={PERM_SPOKE} position={[0.115, 0, 0.03]} material={MAT.silver} castShadow />
+                  </group>
+                ))}
+              </group>
+              <mesh position={[0, 0, 0.06]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass}>
+                <cylinderGeometry args={[0.03, 0.03, 0.035, 20]} />
+              </mesh>
+            </group>
+
+            {/* 锁孔黄铜片 */}
+            <group position={[-0.14, -0.25, 0.417]}>
+              <mesh geometry={plateGeometry(0.11, 0.155, 0.01, 0.028, 0.004)} position={[0, 0, 0.006]} material={MAT.brass} />
+              <mesh position={[0, 0.02, 0.013]} material={MAT.blackMetal}>
+                <cylinderGeometry args={[0.022, 0.022, 0.004, 20]} />
+              </mesh>
+              <mesh position={[0, -0.008, 0.013]} material={MAT.blackMetal}>
+                <boxGeometry args={[0.02, 0.048, 0.004]} />
+              </mesh>
+            </group>
+
+            {/* 右侧锁舌 */}
+            {[0.3, -0.12].map((y) => (
+              <mesh key={y} position={[0.5, y, 0.372]} rotation={[0, 0, Math.PI / 2]} material={MAT.chrome} castShadow>
+                <cylinderGeometry args={[0.028, 0.028, 0.075, 16]} />
+              </mesh>
+            ))}
+          </group>
         </group>
-        <mesh position={[0, 0, 0.06]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass}>
-          <cylinderGeometry args={[0.03, 0.03, 0.035, 20]} />
-        </mesh>
-      </group>
-
-      {/* 锁孔黄铜片 */}
-      <group position={[-0.14, -0.25, 0.417]}>
-        <mesh geometry={plateGeometry(0.11, 0.155, 0.01, 0.028, 0.004)} position={[0, 0, 0.006]} material={MAT.brass} />
-        <mesh position={[0, 0.02, 0.013]} material={MAT.blackMetal}>
-          <cylinderGeometry args={[0.022, 0.022, 0.004, 20]} />
-        </mesh>
-        <mesh position={[0, -0.008, 0.013]} material={MAT.blackMetal}>
-          <boxGeometry args={[0.02, 0.048, 0.004]} />
-        </mesh>
-      </group>
-
-      {/* 右侧锁舌 */}
-      {[0.3, -0.12].map((y) => (
-        <mesh key={y} position={[0.5, y, 0.372]} rotation={[0, 0, Math.PI / 2]} material={MAT.chrome} castShadow>
-          <cylinderGeometry args={[0.028, 0.028, 0.075, 16]} />
-        </mesh>
-      ))}
-
-      {/* 琥珀色脉冲信标 */}
+      </Layer>
+      {/* 许可状态灯 */}
       <group position={[0.36, 0.527, 0.06]}>
         <mesh position={[0, 0.016, 0]} material={MAT.gunmetal}>
           <cylinderGeometry args={[0.065, 0.072, 0.032, 24]} />
@@ -881,17 +881,16 @@ function OrchestrationBody({ accent }: { accent: string }) {
   const hubLed = useRef<THREE.Mesh>(null);
   const hubBand = useRef<THREE.Mesh>(null);
 
-  useFrame(({ clock }) => {
+  const { demo } = useMotion();
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
-    if (rotor.current) rotor.current.rotation.y = t * 0.24;
+    if (rotor.current) rotor.current.rotation.y = THREE.MathUtils.damp(rotor.current.rotation.y, demo ? (demo.stage * Math.PI) / 2 : 0, 4, dt);
     sats.current.forEach((group, index) => {
       if (!group) return;
-      group.position.y = -0.03 + Math.sin(t * 1.15 + index * 1.5) * 0.022;
+      const engaged = demo && (demo.stage === 2 || index === demo.stage);
+      group.position.y = THREE.MathUtils.damp(group.position.y, engaged ? 0.124 : 0, 5, dt);
     });
-    if (hubLed.current) {
-      const s = 1 + Math.sin(t * 2.4) * 0.18;
-      hubLed.current.scale.setScalar(s);
-    }
+    if (hubLed.current) hubLed.current.scale.setScalar(1 + Math.sin(t * 2.4) * 0.18);
   });
 
   const supportPosts = ORCH_ATOM_ANGLES.map((a) => ({
@@ -904,68 +903,71 @@ function OrchestrationBody({ accent }: { accent: string }) {
       <TickRing radius={0.86} y={-0.418} count={36} length={0.045} width={0.011} material={MAT.silver} longEvery={9} />
       <mesh geometry={ORCH_DECK} position={[0, -0.4, 0]} material={MAT.brushed} castShadow receiveShadow />
       <RingBolts radius={0.7} y={ORCH_D} count={6} phase={Math.PI / 6} scale={0.7} />
-      {/* 中央核心柱 */}
-      <mesh geometry={ORCH_HUB} position={[0, ORCH_D, 0]} material={MAT.ceramic} castShadow receiveShadow />
-      <mesh ref={hubBand} position={[0, ORCH_D + 0.32, 0]} rotation={[Math.PI / 2, 0, 0]} material={acc.anodized} castShadow>
-        <torusGeometry args={[0.268, 0.02, 12, 56]} />
-      </mesh>
-      <mesh geometry={ORCH_CAP} position={[0, ORCH_D + 0.56, 0]} material={MAT.chrome} castShadow />
-      <mesh ref={hubLed} position={[0, ORCH_D + 0.595, 0]} material={acc.lamp}>
-        <sphereGeometry args={[0.045, 16, 12]} />
-      </mesh>
-      <Led position={[0, ORCH_D + 0.38, 0.258]} rotation={FACE_ROT.front} color={accent} radius={0.024} />
+      <Layer height={0.81}>
+        {/* 中央核心柱 */}
+        <mesh geometry={ORCH_HUB} position={[0, ORCH_D, 0]} material={MAT.ceramic} castShadow receiveShadow />
+        <mesh ref={hubBand} position={[0, ORCH_D + 0.32, 0]} rotation={[Math.PI / 2, 0, 0]} material={acc.anodized} castShadow>
+          <torusGeometry args={[0.268, 0.02, 12, 56]} />
+        </mesh>
+        <mesh geometry={ORCH_CAP} position={[0, ORCH_D + 0.56, 0]} material={MAT.chrome} castShadow />
+        <mesh ref={hubLed} position={[0, ORCH_D + 0.595, 0]} material={acc.lamp}>
+          <sphereGeometry args={[0.045, 16, 12]} />
+        </mesh>
+        <Led position={[0, ORCH_D + 0.38, 0.258]} rotation={FACE_ROT.front} color={accent} radius={0.024} />
+      </Layer>
       {/* 固定导轨环 + 支柱 */}
       <mesh position={[0, -0.16, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome}>
         <torusGeometry args={[0.56, 0.014, 10, 80]} />
       </mesh>
-      <Instanced
-        geometry={new THREE.CylinderGeometry(0.012, 0.012, 0.19, 12)}
-        material={MAT.silver}
-        items={supportPosts}
-      />
-      {/* 旋转卫星核心组 */}
-      <group ref={rotor}>
-        {ORCH_ATOM_ANGLES.map((angle, index) => {
-          const m = ORBIT_MATS[index];
-          const cos = Math.cos(angle);
-          const sin = Math.sin(angle);
-          return (
-            <group key={angle} rotation={[0, -angle, 0]}>
-              {/* 金色连臂 */}
-              <mesh position={[0.4, -0.085, 0]} material={MAT.brass} castShadow>
-                <boxGeometry args={[0.3, 0.028, 0.03]} />
-              </mesh>
-              <mesh position={[0.265, -0.085, 0]} material={MAT.gunmetal}>
-                <boxGeometry args={[0.05, 0.06, 0.055]} />
-              </mesh>
-              <group
-                ref={(node) => {
-                  sats.current[index] = node;
-                }}
-                position={[cos * 0.56, -0.03, sin * 0.56]}
-              >
-                <mesh geometry={ORCH_CANISTER} position={[0, -0.155, 0]} material={m.anodized} castShadow />
-                <mesh geometry={ORCH_CAP_BOTTOM} position={[0, -0.185, 0]} material={MAT.silver} castShadow />
-                <mesh position={[0, 0.078, 0]} material={MAT.silver} castShadow>
-                  <cylinderGeometry args={[0.125, 0.125, 0.03, 32]} />
+      <Instanced geometry={new THREE.CylinderGeometry(0.012, 0.012, 0.19, 12)} material={MAT.silver} items={supportPosts} />
+      <Layer height={0.48}>
+        {/* 旋转卫星核心组 */}
+        <group ref={rotor}>
+          {ORCH_ATOM_ANGLES.map((angle, index) => {
+            const m = ORBIT_MATS[index];
+
+            return (
+              <group key={angle} rotation={[0, -angle, 0]}>
+                <mesh position={[0.39, -0.066, 0]}>
+                  <boxGeometry args={[0.286, 0.015, 0.024]} />
+                  <meshBasicMaterial color={demo && (demo.stage === 2 || index === demo.stage) ? "#ffb948" : "#613b21"} />
                 </mesh>
-                <mesh position={[0, 0.108, 0]} material={MAT.chrome}>
-                  <cylinderGeometry args={[0.05, 0.06, 0.03, 24]} />
+                {/* 金色连臂 */}
+                <mesh position={[0.4, -0.085, 0]} material={MAT.brass} castShadow>
+                  <boxGeometry args={[0.3, 0.028, 0.03]} />
                 </mesh>
-                <mesh position={[0, -0.035, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.lamp}>
-                  <torusGeometry args={[0.121, 0.011, 10, 40]} />
+                <mesh position={[0.265, -0.085, 0]} material={MAT.gunmetal}>
+                  <boxGeometry args={[0.05, 0.06, 0.055]} />
                 </mesh>
-                <mesh position={[0, 0.13, 0]} material={m.lamp}>
-                  <sphereGeometry args={[0.022, 12, 10]} />
-                </mesh>
-                <mesh position={[0, 0.0, 0.12]} material={MAT.brass}>
-                  <boxGeometry args={[0.06, 0.05, 0.02]} />
-                </mesh>
+                <group
+                  ref={(node) => {
+                    sats.current[index] = node;
+                  }}
+                  position={[0.56, 0, 0]}
+                >
+                  <mesh geometry={ORCH_CANISTER} position={[0, -0.155, 0]} material={m.anodized} castShadow />
+                  <mesh geometry={ORCH_CAP_BOTTOM} position={[0, -0.185, 0]} material={MAT.silver} castShadow />
+                  <mesh position={[0, 0.078, 0]} material={MAT.silver} castShadow>
+                    <cylinderGeometry args={[0.125, 0.125, 0.03, 32]} />
+                  </mesh>
+                  <mesh position={[0, 0.108, 0]} material={MAT.chrome}>
+                    <cylinderGeometry args={[0.05, 0.06, 0.03, 24]} />
+                  </mesh>
+                  <mesh position={[0, -0.035, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.lamp}>
+                    <torusGeometry args={[0.121, 0.011, 10, 40]} />
+                  </mesh>
+                  <mesh position={[0, 0.13, 0]} material={m.lamp}>
+                    <sphereGeometry args={[0.022, 12, 10]} />
+                  </mesh>
+                  <mesh position={[0, 0.0, 0.12]} material={MAT.brass}>
+                    <boxGeometry args={[0.06, 0.05, 0.02]} />
+                  </mesh>
+                </group>
               </group>
-            </group>
-          );
-        })}
-      </group>
+            );
+          })}
+        </group>
+      </Layer>
       <NameTag code="O-07" title="Orchestration" accent={accent} w={0.44} position={[0, ORCH_D + 0.012, 0.665]} />
     </group>
   );
@@ -1000,7 +1002,7 @@ const HOST_GRILLE_PANEL = grilleGeometry(0.15, 0.34, 2, 0.014, 0.02, 0.004);
 
 function HostBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
-  const term = terminalTexture();
+  const term = useReadout(false);
   const cursor = useRef<THREE.Mesh>(null);
   const screenLight = useRef<THREE.PointLight>(null);
   const overlay = useMemo(() => glassMaterial("#ffffff", 0.07), []);
@@ -1022,26 +1024,30 @@ function HostBody({ accent }: { accent: string }) {
     <group>
       <mesh geometry={HOST_BASE} position={[0, -0.454, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
       <mesh geometry={HOST_DECK} position={[0, -0.394, 0.02]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} />
-      {/* 屏幕支座 */}
-      <mesh geometry={HOST_NECK} position={[0, -0.17, -0.37]} material={MAT.shellCool} castShadow receiveShadow />
-      {/* 屏幕 */}
-      <group position={[0, 0.2, -0.27]} rotation={[-0.16, 0, 0]}>
-        <mesh geometry={HOST_BEZEL} material={MAT.gunmetal} castShadow receiveShadow />
-        {term ? (
-          <mesh position={[0, 0, 0.049]}>
+      <Layer height={0.26}>
+        {/* 屏幕支座 */}
+        <mesh geometry={HOST_NECK} position={[0, -0.17, -0.37]} material={MAT.shellCool} castShadow receiveShadow />
+      </Layer>
+      <Layer height={0.62}>
+        {/* 屏幕 */}
+        <group position={[0, 0.2, -0.27]} rotation={[-0.32, 0, 0]}>
+          <mesh geometry={HOST_BEZEL} material={MAT.gunmetal} castShadow receiveShadow />
+          {term ? (
+            <mesh position={[0, 0, 0.049]}>
+              <planeGeometry args={[1.04, 0.6]} />
+              <meshBasicMaterial map={term} />
+            </mesh>
+          ) : null}
+          <mesh position={[0, 0, 0.052]} material={overlay} renderOrder={5}>
             <planeGeometry args={[1.04, 0.6]} />
-            <meshBasicMaterial map={term} />
           </mesh>
-        ) : null}
-        <mesh position={[0, 0, 0.052]} material={overlay} renderOrder={5}>
-          <planeGeometry args={[1.04, 0.6]} />
-        </mesh>
-        <mesh ref={cursor} position={[-0.468, -0.277, 0.051]} material={acc.lamp}>
-          <planeGeometry args={[0.02, 0.026]} />
-        </mesh>
-        <BoltSet items={bezelBolts} material={MAT.chrome} />
-        <pointLight ref={screenLight} position={[0, -0.04, 0.26]} color="#8fc7ff" intensity={0.42} distance={1.3} />
-      </group>
+          <mesh ref={cursor} position={[-0.468, -0.277, 0.051]} material={acc.lamp}>
+            <planeGeometry args={[0.02, 0.026]} />
+          </mesh>
+          <BoltSet items={bezelBolts} material={MAT.chrome} />
+          <pointLight ref={screenLight} position={[0, -0.04, 0.26]} color="#8fc7ff" intensity={0.42} distance={1.3} />
+        </group>
+      </Layer>
       {/* 键帽阵列 */}
       <Instanced geometry={HOST_KEY} material={MAT.keycap} items={HOST_KEY_ITEMS} />
       <mesh geometry={HOST_KEY} position={[-0.486, HOST_K + 0.022, 0.09]} rotation={[-Math.PI / 2, 0, 0]} material={acc.painted} castShadow />
@@ -1089,17 +1095,7 @@ function HostBody({ accent }: { accent: string }) {
 /* 分发                                                                */
 /* ------------------------------------------------------------------ */
 
-export function ModuleBody({
-  id,
-  accent,
-  active,
-  step,
-}: {
-  id: ModuleId;
-  accent: string;
-  active: boolean;
-  step: number;
-}) {
+export function ModuleBody({ id, accent, active, step }: { id: ModuleId; accent: string; active: boolean; step: number }) {
   if (id === "loop") return <LoopBody active={active} step={step} />;
   if (id === "model") return <ModelBody accent={accent} />;
   if (id === "context") return <ContextBody accent={accent} />;

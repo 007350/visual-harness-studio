@@ -23,6 +23,8 @@ import {
   type ModuleId,
   type StudioModule,
 } from "./modules.ts";
+import { transfersFor, type Motion } from "./mechanisms.ts";
+import { MotionContext } from "./scene/Motion.tsx";
 import { ModuleBody } from "./scene/bodies.tsx";
 import { MAT, canvasTexture, lampMaterial } from "./scene/materials.ts";
 
@@ -30,9 +32,7 @@ type SceneProps = {
   visible: ModuleId[];
   selected: ModuleId | null;
   hovered: ModuleId | null;
-  loopActive: boolean;
-  step: number;
-  signal: "task" | "tool_call" | "tool_result" | "final" | undefined;
+  motion: Motion;
   labels: boolean;
   reset: number;
   onHover: (id: ModuleId | null) => void;
@@ -53,15 +53,10 @@ export function StudioScene(props: SceneProps) {
   const floorTexture = useFloorTexture();
 
   const layer = useRef<HTMLDivElement>(null);
-  const transfers: Partial<Record<ModuleId, number>> = !props.loopActive
-    ? {}
-    : props.signal === "task"
-      ? { session: 1 }
-      : props.signal === "tool_call"
-        ? { model: 1, tools: -1 }
-        : props.signal === "tool_result"
-          ? { tools: 1, session: -1 }
-          : {};
+  const { events, running, separated, demo } = props.motion;
+  const transfers = transfersFor(events.at(-1), running);
+  const isActive = (id: ModuleId) =>
+    id === "loop" ? running : !!transfers[id] || demo?.id === id;
   return (
     <>
       <Canvas
@@ -191,22 +186,29 @@ export function StudioScene(props: SceneProps) {
               from={from}
               to={to}
               direction={transfers[from] ?? 0}
-              step={props.step}
+              step={events.length}
             />
           ))}
           {visibleModules.map((module) => (
-            <HarnessModule
-              key={`module-${module.id}`}
-              module={module}
-              hovered={props.hovered === module.id}
-              selected={props.selected === module.id}
-              active={
-                module.id === "loop" ? props.loopActive : !!transfers[module.id]
-              }
-              step={props.step}
-              onHover={props.onHover}
-              onSelect={props.onSelect}
-            />
+            <MotionContext.Provider
+              key={module.id}
+              value={{
+                events,
+                running,
+                separated: separated && props.selected === module.id,
+                demo: demo?.id === module.id ? demo : null,
+              }}
+            >
+              <HarnessModule
+                module={module}
+                hovered={props.hovered === module.id}
+                selected={props.selected === module.id}
+                active={isActive(module.id)}
+                step={events.length}
+                onHover={props.onHover}
+                onSelect={props.onSelect}
+              />
+            </MotionContext.Provider>
           ))}
         </group>
         <EffectComposer multisampling={4}>
@@ -227,7 +229,11 @@ export function StudioScene(props: SceneProps) {
           <Vignette offset={0.3} darkness={0.18} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
-        <CameraRig selected={props.selected} reset={props.reset} />
+        <CameraRig
+          separated={separated}
+          selected={props.selected}
+          reset={props.reset}
+        />
         <OrbitControls
           makeDefault
           enableDamping
@@ -245,7 +251,7 @@ export function StudioScene(props: SceneProps) {
           visibleModules.map((module) => {
             const { id, title, accent } = module;
             if (props.selected && props.selected !== id) return null;
-            const active = id === "loop" ? props.loopActive : !!transfers[id];
+            const active = isActive(id);
             return (
               <button
                 key={id}
@@ -492,7 +498,10 @@ function Pipe({
   }, [step]);
   useFrame((_, delta) => {
     if (!bead.current || !curve || !direction) return;
-    progress.current = Math.min(1, progress.current + Math.min(delta, 0.12) / 0.5);
+    progress.current = Math.min(
+      1,
+      progress.current + Math.min(delta, 0.12) / 0.5,
+    );
     curve.getPointAt(
       direction === 1 ? progress.current : 1 - progress.current,
       bead.current.position,
@@ -651,9 +660,15 @@ function LabelLayout({ layer }: { layer: RefObject<HTMLDivElement | null> }) {
       const x = ((point.x + 1) * size.width) / 2;
       const baseY = ((1 - point.y) * size.height) / 2;
       // On portrait screens keep the back row captions outside the ring.
-      const above = scale < 58 && module.id !== "loop" && point.y > 0.04 && layer.current.childElementCount > 1;
+      const above =
+        scale < 58 &&
+        module.id !== "loop" &&
+        point.y > 0.04 &&
+        layer.current.childElementCount > 1;
       const y = above
-        ? baseY - scale * (r * elevation + (module.id === "host" ? 1.02 : .67)) - 12
+        ? baseY -
+          scale * (r * elevation + (module.id === "host" ? 1.02 : 0.67)) -
+          12
         : baseY + r * scale * elevation + 16;
       const half = el.offsetWidth / 2;
       const overlap = used.some(
@@ -673,9 +688,11 @@ function LabelLayout({ layer }: { layer: RefObject<HTMLDivElement | null> }) {
 }
 
 function CameraRig({
+  separated,
   selected,
   reset,
 }: {
+  separated: boolean;
   selected: ModuleId | null;
   reset: number;
 }) {
@@ -690,21 +707,31 @@ function CameraRig({
   const target = useMemo(
     () =>
       module
-        ? new THREE.Vector3(...module.position).multiplyScalar(SCENE_SCALE)
+        ? new THREE.Vector3(...module.position)
+            .setY(separated ? 0.41 : 0)
+            .multiplyScalar(SCENE_SCALE)
         : new THREE.Vector3(0, -0.22, 0),
-    [module],
+    [module, separated],
   );
   const fit =
     Math.min((size.width - 24) / 10.5, (size.height - 140) / 7.55) /
     SCENE_SCALE;
-  const zoom = Math.max(10, module ? Math.min(230, fit * 2.12) : fit);
+  const zoom = Math.max(
+    10,
+    module
+      ? Math.min(
+          230,
+          fit * (separated ? 1.86 : module.id === "loop" ? 2.12 : 2.48),
+        )
+      : fit,
+  );
 
   useEffect(() => {
     home.current = true;
   }, [reset]);
   useEffect(() => {
     animating.current = true;
-  }, [zoom, selected, reset]);
+  }, [zoom, selected, reset, separated]);
   useEffect(() => {
     if (!controls) return;
     const cancel = () => {

@@ -249,45 +249,6 @@ export function decalTexture(key: string, lines: string[], color = "#30363f", al
   return texture;
 }
 
-/** 终端屏幕：深色玻璃 + 行文本 + 色块光标 */
-export function terminalTexture() {
-  return canvasTexture("terminal-screen", 640, 384, (ctx, w, h) => {
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, "#0b1322");
-    bg.addColorStop(1, "#070c16");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-    // 标题栏
-    ctx.fillStyle = "rgba(125, 190, 255, 0.14)";
-    ctx.fillRect(0, 0, w, 34);
-    ctx.fillStyle = "#8fc7ff";
-    ctx.beginPath();
-    ctx.arc(22, 17, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = "600 16px Consolas, 'Courier New', monospace";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#9fb6d4";
-    ctx.fillText("HOST TERMINAL  /  tty0", 40, 18);
-
-    const rows: Array<[string, string]> = [
-      ["#6ee7b7", "> boot studio.host"],
-      ["#9fb3c8", "  mount session.log  ok"],
-      ["#9fb3c8", "  load  context       ok"],
-      ["#9fb3c8", "  load  tools         ok"],
-      ["#f6c36b", "  permission  ask"],
-      ["#9fb3c8", "  loop  react-loop    ok"],
-      ["#9fb3c8", "  model mock-model    ok"],
-      ["#6ee7b7", "> run task --follow"],
-      ["#e6edf7", "  awaiting model..."],
-    ];
-    rows.forEach(([color, text], index) => {
-      ctx.fillStyle = color;
-      ctx.font = "500 21px Consolas, 'Courier New', monospace";
-      ctx.fillText(text, 26, 68 + index * 32);
-    });
-  });
-}
-
 /* ------------------------------------------------------------------ */
 /* 材质体系：浅色精密仪器                                               */
 /* ------------------------------------------------------------------ */

@@ -1,6 +1,11 @@
 import { Fragment, useState, useEffect } from "react";
 import {
   Orbit,
+  Pause,
+  StepForward,
+  StepBack,
+  RotateCcw,
+  Layers3,
   PanelLeft,
   PanelRight,
   Scan,
@@ -25,6 +30,7 @@ import { mockModel } from "../../../src/model.ts";
 import { SessionLog, type SessionEvent } from "../../../src/session.ts";
 import { ENGINE_ROWS, MODULES, PRESETS, type ModuleId } from "./modules.ts";
 import { createMockWorkspace } from "./mockWorkspace.ts";
+import { lessons, notes, type Demo } from "./mechanisms.ts";
 import { StudioScene } from "./StudioScene.tsx";
 
 type RunState = "idle" | "running" | "stopped" | "error";
@@ -42,8 +48,42 @@ const icons = {
 export function App() {
   const [labels, setLabels] = useState(true);
   const [reset, setReset] = useState(0);
+  const [demo, setDemo] = useState<Demo | null>(null);
+  const [separated, setSeparated] = useState(false);
+  function choose(id: ModuleId | null) {
+    setSelected(id);
+    setHovered(null);
+    setSeparated(false);
+    setDemo(
+      id && id !== "loop" && !running && !events.length
+        ? {
+            id,
+            stage: 0,
+            playing: !window.matchMedia("(prefers-reduced-motion: reduce)")
+              .matches,
+          }
+        : null,
+    );
+  }
+  useEffect(() => {
+    if (!demo?.playing) return;
+    const timer = window.setTimeout(() => {
+      setDemo((current) =>
+        current === demo
+          ? {
+              ...demo,
+              stage: Math.min(2, demo.stage + 1),
+              playing: demo.stage < 2,
+            }
+          : current,
+      );
+    }, 2100);
+    return () => window.clearTimeout(timer);
+  }, [demo]);
   function home() {
     setSelected(null);
+    setDemo(null);
+    setSeparated(false);
     setHovered(null);
     setReset((n) => n + 1);
   }
@@ -93,8 +133,12 @@ export function App() {
       <p>{selectedModule.explain.role}</p>
       <h2>没有它会怎样</h2>
       <p>{selectedModule.explain.without}</p>
-      <h2>这一次它收到了什么、交出了什么</h2>
-      <p>{runSummary(selectedModule.id, events, runStatus)}</p>
+      <h2>{demo ? lessons[demo.id][demo.stage] : "这次运行"}</h2>
+      <p>
+        {demo
+          ? notes[demo.id][demo.stage]
+          : runSummary(selectedModule.id, events, runStatus)}
+      </p>
       <h2>你可以把它换成什么</h2>
       <p>{selectedModule.explain.swap}</p>
     </section>
@@ -116,6 +160,7 @@ export function App() {
     if (running) return;
     const session = new SessionLog();
     const workspace = createMockWorkspace();
+    setDemo(null);
     setRunning(true);
     setEvents([]);
     setRunState("running");
@@ -127,7 +172,7 @@ export function App() {
         {
           askModel: mockModel,
           executeTool: workspace.executeTool,
-          pauseMs: 550,
+          pauseMs: 1100,
           onUpdate(nextEvents, status) {
             setEvents([...nextEvents]);
             setRunState(status === "running" ? "running" : "stopped");
@@ -240,13 +285,11 @@ export function App() {
             visible={[...preset.modules]}
             selected={selected}
             hovered={hovered}
-            loopActive={running}
-            step={events.length}
-            signal={latest?.type}
+            motion={{ events, running, demo, separated }}
             labels={labels}
             reset={reset}
             onHover={setHovered}
-            onSelect={setSelected}
+            onSelect={choose}
           />
           {selectedModule ? (
             <button className="back" onClick={home}>
@@ -255,6 +298,97 @@ export function App() {
           ) : (
             <div className="hint">
               <Mouse size={15} /> 拖动旋转 · 滚轮缩放 · 右键平移
+            </div>
+          )}
+          {selected && (
+            <button
+              className="split-control"
+              aria-pressed={separated}
+              onClick={() => setSeparated(!separated)}
+            >
+              <Layers3 size={16} />
+              {separated ? "合拢" : "拆解"}
+            </button>
+          )}
+          {selected && selected !== "loop" && !running && (
+            <div className="lesson" data-testid="lesson">
+              {demo ? (
+                <>
+                  <div className="lesson-copy">
+                    <small>
+                      {demo.id} · 机构演示 {demo.stage + 1}/3
+                    </small>
+                    <strong aria-live="polite">
+                      {lessons[demo.id][demo.stage]}
+                    </strong>
+                  </div>
+                  <div className="lesson-controls">
+                    <button
+                      title="上一步"
+                      disabled={!demo.stage}
+                      onClick={() =>
+                        setDemo({
+                          ...demo,
+                          playing: false,
+                          stage: demo.stage - 1,
+                        })
+                      }
+                    >
+                      <StepBack size={15} />
+                    </button>
+                    <button
+                      className="play-demo"
+                      title={
+                        demo.playing
+                          ? "暂停"
+                          : demo.stage === 2
+                            ? "重播"
+                            : "播放"
+                      }
+                      onClick={() =>
+                        setDemo({
+                          ...demo,
+                          playing: !demo.playing,
+                          stage:
+                            !demo.playing && demo.stage === 2 ? 0 : demo.stage,
+                        })
+                      }
+                    >
+                      {demo.playing ? (
+                        <Pause size={16} />
+                      ) : demo.stage === 2 ? (
+                        <RotateCcw size={16} />
+                      ) : (
+                        <Play size={16} />
+                      )}
+                    </button>
+                    <button
+                      title="下一步"
+                      disabled={demo.stage === 2}
+                      onClick={() =>
+                        setDemo({
+                          ...demo,
+                          playing: false,
+                          stage: demo.stage + 1,
+                        })
+                      }
+                    >
+                      <StepForward size={15} />
+                    </button>
+                    <button title="退出演示" onClick={() => setDemo(null)}>
+                      <X size={15} />
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  onClick={() =>
+                    setDemo({ id: selected, stage: 0, playing: true })
+                  }
+                >
+                  <Play size={15} /> 演示工作原理
+                </button>
+              )}
             </div>
           )}
           {selectedModule && !rightOpen ? explanation : null}
@@ -374,5 +508,8 @@ function runSummary(
     return `已返回 ${events.filter((e) => e.type === "tool_result").length} 次工具结果。`;
   if (id === "model")
     return `模拟模型已提出 ${events.filter((e) => e.type === "tool_call").length} 次工具调用。`;
-  return "当前模拟任务未调用此模块。";
+  if (id === "host") return "终端同步显示这次模拟任务的工具调用和执行结果。";
+  if (id === "context")
+    return "玻片表示最近的会话记录。模拟模型读取完整日志，未执行压缩。";
+  return "本次任务未调用此模块，可通过机构演示查看工作原理。";
 }
