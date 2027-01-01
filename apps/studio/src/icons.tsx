@@ -57,7 +57,7 @@ function ContextIcon() {
             roughness={0.05}
             metalness={0.02}
             transparent
-            opacity={0.55}
+            opacity={0.68}
             depthWrite={false}
             clearcoat={1}
             clearcoatRoughness={0.04}
@@ -297,19 +297,19 @@ function SessionIcon() {
           <mesh>
             <boxGeometry args={[0.42, 0.028, 0.28]} />
             <meshPhysicalMaterial
-              color="#c5d3e0"
-              roughness={0.22}
-              metalness={0.08}
-              clearcoat={0.6}
-            />
+            color="#8ea6bf"
+            roughness={0.22}
+            metalness={0.12}
+            clearcoat={0.7}
+          />
           </mesh>
           <mesh position={[0, 0.016, 0.04]}>
             <boxGeometry args={[0.28, 0.006, 0.018]} />
-            <meshStandardMaterial color="#8aa0b4" roughness={0.4} />
+            <meshStandardMaterial color="#4f6c88" roughness={0.4} />
           </mesh>
           <mesh position={[-0.04, 0.016, -0.02]}>
             <boxGeometry args={[0.2, 0.006, 0.014]} />
-            <meshStandardMaterial color="#b7c6d4" roughness={0.4} />
+            <meshStandardMaterial color="#6f8aa4" roughness={0.4} />
           </mesh>
         </group>
       ))}

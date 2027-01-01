@@ -11,6 +11,7 @@ export type ModuleId =
 export type StudioModule = {
   id: ModuleId;
   title: string;
+  accent: string;
   position: [number, number, number];
   engines: string[];
   explain: {
@@ -31,6 +32,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "loop",
     title: "Loop",
+    accent: "#2f7fe0",
     position: [0, 0, 0],
     engines: ["react-loop", "plan-act-loop"],
     explain: {
@@ -42,6 +44,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "context",
     title: "Context",
+    accent: "#10a3c4",
     position: ringPosition(0),
     engines: ["full-history", "prune-then-summarize"],
     explain: {
@@ -53,6 +56,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "model",
     title: "Model",
+    accent: "#7a5cf0",
     position: ringPosition(1),
     engines: ["mock-model"],
     explain: {
@@ -64,6 +68,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "permission",
     title: "Permission",
+    accent: "#e9a11b",
     position: ringPosition(2),
     engines: ["allow-ask-deny", "read-only", "allow-all"],
     explain: {
@@ -75,6 +80,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "tools",
     title: "Tools",
+    accent: "#14a37a",
     position: ringPosition(3),
     engines: ["typed-tools", "shell-only"],
     explain: {
@@ -86,6 +92,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "session",
     title: "Session",
+    accent: "#e2578b",
     position: ringPosition(4),
     engines: ["append-only-log"],
     explain: {
@@ -97,6 +104,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "orchestration",
     title: "Orchestration",
+    accent: "#f07a4b",
     position: ringPosition(5),
     engines: ["none", "single-subagent"],
     explain: {
@@ -108,6 +116,7 @@ export const MODULES: StudioModule[] = [
   {
     id: "host",
     title: "Host",
+    accent: "#5d7d9c",
     position: ringPosition(6),
     engines: ["studio-host"],
     explain: {

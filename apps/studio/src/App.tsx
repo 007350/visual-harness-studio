@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { runLoop } from "../../../src/loop.ts";
 import { mockModel } from "../../../src/model.ts";
 import { SessionLog, type SessionEvent } from "../../../src/session.ts";
 import { ENGINE_ROWS, MODULES, PRESETS, type ModuleId } from "./modules.ts";
 import { createMockWorkspace } from "./mockWorkspace.ts";
 import { StudioScene } from "./StudioScene.tsx";
+
+type RunState = "idle" | "running" | "stopped" | "error";
 
 export function App() {
   const [leftOpen, setLeftOpen] = useState(true);
@@ -14,6 +16,7 @@ export function App() {
   const [hovered, setHovered] = useState<ModuleId | null>(null);
   const [task, setTask] = useState("修好失败的 add() 测试");
   const [running, setRunning] = useState(false);
+  const [runState, setRunState] = useState<RunState>("idle");
   const [runStatus, setRunStatus] = useState("还没运行。");
   const [events, setEvents] = useState<SessionEvent[]>([]);
 
@@ -26,6 +29,7 @@ export function App() {
     const workspace = createMockWorkspace();
     setRunning(true);
     setEvents([]);
+    setRunState("running");
     setRunStatus("Loop 正在运行。");
     try {
       const answer = await runLoop(session, task.trim() || "修好失败的 add() 测试", {
@@ -34,12 +38,15 @@ export function App() {
         pauseMs: 550,
         onUpdate(nextEvents, status) {
           setEvents([...nextEvents]);
+          setRunState(status === "running" ? "running" : "stopped");
           setRunStatus(status === "running" ? "Loop 正在运行。" : "Loop 已停止。");
         },
       });
+      setRunState("stopped");
       setRunStatus(`Loop 已停止。最终回答：${answer}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      setRunState("error");
       setRunStatus(`运行失败：${message}`);
     } finally {
       setRunning(false);
@@ -163,15 +170,26 @@ export function App() {
               >
                 {running ? "Loop 运行中" : "开始一次运行"}
               </button>
-              <p className="run-status" data-testid="run-status">
+              <p
+                className="run-status"
+                data-testid="run-status"
+                data-state={runState}
+              >
                 {runStatus}
               </p>
               <h3>会话日志</h3>
-              <pre className="session-log" data-testid="session-log">
-                {events.length === 0
-                  ? "还没有记录。"
-                  : events.map((event, index) => formatEvent(event, index)).join("\n")}
-              </pre>
+              <div className="session-log" data-testid="session-log">
+                {events.length === 0 ? (
+                  <span className="log-empty">还没有记录。</span>
+                ) : (
+                  events.map((event, index) => (
+                    <Fragment key={index}>
+                      <LogLine event={event} index={index} />
+                      {"\n"}
+                    </Fragment>
+                  ))
+                )}
+              </div>
               <h3>活动</h3>
               <pre className="activity">
                 {hovered
@@ -201,15 +219,29 @@ export function App() {
   );
 }
 
-function formatEvent(event: SessionEvent, index: number): string {
-  if (event.type === "task") return `${index + 1}. task: ${event.text}`;
-  if (event.type === "tool_call") {
-    return `${index + 1}. tool_call: ${event.name} ${JSON.stringify(event.args)}`;
+function LogLine({ event, index }: { event: SessionEvent; index: number }) {
+  let label: string;
+  let detail: string;
+  if (event.type === "task") {
+    label = "task";
+    detail = event.text;
+  } else if (event.type === "tool_call") {
+    label = "tool_call";
+    detail = `${event.name} ${JSON.stringify(event.args)}`;
+  } else if (event.type === "tool_result") {
+    label = "tool_result";
+    detail = `${event.name} ok=${event.ok}`;
+  } else {
+    label = "final";
+    detail = event.answer;
   }
-  if (event.type === "tool_result") {
-    return `${index + 1}. tool_result: ${event.name} ok=${event.ok}`;
-  }
-  return `${index + 1}. final: ${event.answer}`;
+  return (
+    <div className={`log-line log-${event.type}`}>
+      <span className="log-index">{index + 1}.</span>{" "}
+      <span className="log-type">{label}:</span>{" "}
+      <span className="log-text">{detail}</span>
+    </div>
+  );
 }
 
 function runSummary(
