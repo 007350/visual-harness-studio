@@ -25,7 +25,7 @@ import {
 import { transfersFor, type Motion } from "./mechanisms.ts";
 import { MotionContext } from "./scene/Motion.tsx";
 import { ModuleBody } from "./scene/bodies.tsx";
-import { MAT, lampMaterial } from "./scene/materials.ts";
+import { MAT, glowTexture, lampMaterial } from "./scene/materials.ts";
 import { plateGeometry } from "./scene/parts.tsx";
 import { HUB_R, PLATFORM_TOP, Platform, RIM, WELL_R } from "./scene/Platform.tsx";
 
@@ -341,22 +341,52 @@ function Pipe({
       collars,
     };
   }, [from, to]);
-  const bead = useRef<THREE.Mesh>(null);
+  const bead = useRef<THREE.Group>(null);
+  const conduitMat = useRef<THREE.MeshPhysicalMaterial>(null);
   const progress = useRef(0);
+  const halo = useMemo(() => glowTexture(accent), [accent]);
+  // 光珠飞完全程 1.15s，与 App 的 pauseMs(1150) 对齐：每一步协作珠子都在路上。
+  const TRAVEL = 1.15;
   useEffect(() => {
     progress.current = 0;
   }, [step]);
   useFrame((_, delta) => {
+    if (conduitMat.current) {
+      const mat = conduitMat.current;
+      mat.emissiveIntensity = THREE.MathUtils.damp(
+        mat.emissiveIntensity,
+        direction ? 2.1 : 0.9,
+        6,
+        delta,
+      );
+      mat.opacity = THREE.MathUtils.damp(
+        mat.opacity,
+        direction ? 0.82 : 0.55,
+        6,
+        delta,
+      );
+    }
     if (!bead.current || !curve || !direction) return;
+    // 0–1 飞行（先加速后减速），1–1.45 在终点驻留脉冲后熄灭，等下一次 step 重置。
     progress.current = Math.min(
-      1,
-      progress.current + Math.min(delta, 0.12) / 0.5,
+      1.45,
+      progress.current + Math.min(delta, 0.12) / TRAVEL,
     );
-    curve.getPointAt(
-      direction === 1 ? progress.current : 1 - progress.current,
-      bead.current.position,
-    );
-    bead.current.scale.setScalar(Math.sin(Math.PI * progress.current) ** 0.35);
+    const t = progress.current;
+    if (t <= 1) {
+      const eased = t * t * (3 - 2 * t);
+      curve.getPointAt(
+        direction === 1 ? eased : 1 - eased,
+        bead.current.position,
+      );
+      bead.current.scale.setScalar(Math.sin(Math.PI * t) ** 0.35);
+    } else {
+      curve.getPointAt(direction === 1 ? 1 : 0, bead.current.position);
+      const u = (t - 1) / 0.45;
+      bead.current.scale.setScalar(
+        (1 - u) ** 1.2 * (0.75 + 0.6 * Math.exp(-u * 7)),
+      );
+    }
   });
 
   if (!conduit || !core) return null;
@@ -364,6 +394,7 @@ function Pipe({
     <group>
       <mesh geometry={conduit} castShadow>
         <meshPhysicalMaterial
+          ref={conduitMat}
           color="#8fdcff"
           roughness={0.1}
           metalness={0}
@@ -394,10 +425,21 @@ function Pipe({
           </mesh>
         </group>
       ))}
-      <mesh visible={!!direction} ref={bead} scale={0}>
-        <sphereGeometry args={[0.11, 18, 14]} />
-        <meshBasicMaterial color={[1.1, 2.2, 3.6]} toneMapped={false} />
-      </mesh>
+      <group visible={!!direction} ref={bead} scale={0}>
+        <mesh>
+          <sphereGeometry args={[0.155, 20, 16]} />
+          <meshBasicMaterial color={[1.2, 2.4, 3.8]} toneMapped={false} />
+        </mesh>
+        <sprite scale={0.9}>
+          <spriteMaterial
+            map={halo}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            opacity={0.9}
+          />
+        </sprite>
+      </group>
     </group>
   );
 }
@@ -462,9 +504,12 @@ function HarnessModule({
 }) {
   const group = useRef<THREE.Group>(null);
   const focus = useRef<THREE.Mesh>(null);
+  const ripple = useRef<THREE.Mesh>(null);
+  const rippleLevel = useRef(0);
   const radius = wellRadius(module.id);
   const isLoop = module.id === "loop";
-  const lift = SEAT_Y + 0.5 + (hovered || selected || active ? 0.035 : 0);
+  const lift =
+    SEAT_Y + 0.5 + (active ? 0.13 : hovered || selected ? 0.06 : 0);
   const focusMat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
@@ -475,13 +520,25 @@ function HarnessModule({
       }),
     [module.accent],
   );
+  const rippleMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(module.accent),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    [module.accent],
+  );
+  useEffect(() => () => rippleMat.dispose(), [rippleMat]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     if (group.current) {
       group.current.position.y = THREE.MathUtils.damp(
         group.current.position.y,
         lift,
-        8,
+        6,
         delta,
       );
     }
@@ -489,10 +546,23 @@ function HarnessModule({
       const mat = focus.current.material as THREE.MeshBasicMaterial;
       mat.opacity = THREE.MathUtils.damp(
         mat.opacity,
-        hovered || selected || active ? 0.85 : 0,
-        8,
+        hovered || selected || active ? 0.95 : 0,
+        5.5,
         delta,
       );
+    }
+    if (ripple.current) {
+      // 激活期间一圈圈往外推的涟漪；退出时靠 rippleLevel 平滑熄灭。
+      rippleLevel.current = THREE.MathUtils.damp(
+        rippleLevel.current,
+        active ? 1 : 0,
+        6,
+        delta,
+      );
+      const phase = (clock.elapsedTime % 1.6) / 1.6;
+      ripple.current.scale.setScalar(1 + phase * 0.9);
+      (ripple.current.material as THREE.MeshBasicMaterial).opacity =
+        0.5 * (1 - phase) * rippleLevel.current;
     }
   });
 
@@ -505,6 +575,14 @@ function HarnessModule({
         material={focusMat}
       >
         <ringGeometry args={[radius + 0.015, radius + 0.045, 110, 1]} />
+      </mesh>
+      <mesh
+        ref={ripple}
+        position={[0, PLATFORM_TOP + 0.02, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={rippleMat}
+      >
+        <ringGeometry args={[radius + 0.05, radius + 0.115, 96, 1]} />
       </mesh>
       <CodePlate id={module.id} accent={module.accent} />
       <group

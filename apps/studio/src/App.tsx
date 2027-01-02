@@ -185,7 +185,7 @@ export function App() {
       executeTool: workspace.executeTool,
       contextPolicy,
       permissionPolicy,
-      pauseMs: 650,
+      pauseMs: 1150,
       askPermission(call) {
         return new Promise((decide) => setApproval({ call, decide }));
       },
