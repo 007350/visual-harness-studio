@@ -66,7 +66,7 @@ export function Reactor({ active, step }: { active: boolean; step: number }) {
       age.current = step ? 0 : 1;
     }
     const dt = Math.min(delta, 0.075);
-    age.current = Math.min(1, age.current + dt * 2);
+    age.current = Math.min(1, age.current + dt * 1.4);
     if (gimbal.current) {
       const yaw = (active ? 0.22 : 0.12) * Math.sin(clock.elapsedTime * 0.8);
       gimbal.current.rotation.y = THREE.MathUtils.damp(gimbal.current.rotation.y, yaw, 4, dt);

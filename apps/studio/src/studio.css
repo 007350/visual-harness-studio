@@ -709,11 +709,15 @@ textarea:focus-visible {
 
 .module-label.active {
   color: #fff;
-  background: #175bb6;
+  background: color-mix(in srgb, var(--accent, #2f7fe0) 76%, #0b2036);
   border-color: rgba(255, 255, 255, 0.55);
   box-shadow:
     0 6px 18px color-mix(in srgb, var(--accent, #2374d6) 45%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.module-label.hover:not(.active) {
+  border-color: color-mix(in srgb, var(--accent, #2374d6) 55%, transparent);
 }
 
 .module-label.active::before {
@@ -729,13 +733,13 @@ textarea:focus-visible {
   0%,
   100% {
     box-shadow:
-      0 6px 18px rgba(35, 116, 214, 0.36),
-      0 0 0 0 rgba(74, 151, 245, 0.35);
+      0 6px 18px color-mix(in srgb, var(--accent, #2374d6) 36%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--accent, #2374d6) 35%, transparent);
   }
   50% {
     box-shadow:
-      0 6px 18px rgba(35, 116, 214, 0.46),
-      0 0 0 5px rgba(74, 151, 245, 0);
+      0 6px 18px color-mix(in srgb, var(--accent, #2374d6) 48%, transparent),
+      0 0 0 5px color-mix(in srgb, var(--accent, #2374d6) 0%, transparent);
   }
 }
 

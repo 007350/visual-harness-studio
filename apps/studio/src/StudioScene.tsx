@@ -60,6 +60,11 @@ const CODES: Record<ModuleId, string> = {
 
 const wellRadius = (id: ModuleId) => (id === "loop" ? HUB_R : WELL_R) + RIM;
 
+/** 系统开启“减少动态效果”时，3D 里只保留静态高亮，不做循环/位移动画。 */
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** Studio cyclorama: bright behind the subject, falling off upward. */
 function Backdrop() {
   const material = useMemo(
@@ -276,7 +281,7 @@ export function StudioScene(props: SceneProps) {
               <button
                 key={id}
                 type="button"
-                className={`module-label${props.selected === id || active ? " active" : ""}`}
+                className={`module-label${props.selected === id || active ? " active" : ""}${props.hovered === id ? " hover" : ""}`}
                 data-module={id}
                 data-active={active}
                 style={{ "--accent": accent } as CSSProperties}
@@ -359,9 +364,11 @@ function Pipe({
   // 光珠飞完全程 1.15s，与 App 的 pauseMs(1150) 对齐：每一步协作珠子都在路上。
   const TRAVEL = 1.15;
   const TRAIL = 7;
+  const reduced = useMemo(prefersReducedMotion, []);
+  // step 变了或方向翻了都从头飞：同一个 step 内可能连续切换方向（如 permission 请求→工具执行）。
   useEffect(() => {
     progress.current = 0;
-  }, [step]);
+  }, [step, direction]);
   useFrame((_, delta) => {
     if (conduitMat.current) {
       const mat = conduitMat.current;
@@ -379,18 +386,27 @@ function Pipe({
       );
     }
     if (!bead.current || !curve) return;
+    const at = (v: number) => (direction === 1 ? v : 1 - v);
     if (!direction) {
       if (hit.current) hit.current.visible = false;
       if (trail.current) trail.current.visible = false;
       return;
     }
-    // 0–1 飞行（先加速后减速），1–1.45 在终点驻留脉冲后熄灭，等下一次 step 重置。
+    if (reduced) {
+      // 减少动态效果：光珠直接亮在终点，不放拖尾和冲击环。
+      curve.getPointAt(at(1), bead.current.position);
+      bead.current.scale.setScalar(0.85);
+      if (hit.current) hit.current.visible = false;
+      if (trail.current) trail.current.visible = false;
+      return;
+    }
+    if (trail.current) trail.current.visible = true;
+    // 0–1 飞行（先加速后减速），1–1.45 在终点驻留脉冲后熄灭，等下一次调度重置。
     progress.current = Math.min(
       1.45,
       progress.current + Math.min(delta, 0.12) / TRAVEL,
     );
     const t = progress.current;
-    const at = (v: number) => (direction === 1 ? v : 1 - v);
     if (t <= 1) {
       const eased = t * t * (3 - 2 * t);
       curve.getPointAt(at(eased), bead.current.position);
@@ -593,6 +609,7 @@ function HarnessModule({
   const spring = useRef({ y: SEAT_Y + 0.5, v: 0 });
   const radius = wellRadius(module.id);
   const isLoop = module.id === "loop";
+  const reduced = useMemo(prefersReducedMotion, []);
   const lift =
     SEAT_Y + 0.5 + (active ? 0.13 : hovered || selected ? 0.06 : 0);
   const focusMat = useMemo(
@@ -640,12 +657,18 @@ function HarnessModule({
 
   useFrame(({ clock }, delta) => {
     if (group.current) {
-      // 欠阻尼弹簧：模块被唤醒时带一点回弹，机械感更足。
-      const dt = Math.min(delta, 0.05);
-      const s = spring.current;
-      s.v += (lift - s.y) * 130 * dt - s.v * 13 * dt;
-      s.y += s.v * dt;
-      group.current.position.y = s.y;
+      if (reduced) {
+        spring.current.y = lift;
+        spring.current.v = 0;
+        group.current.position.y = lift;
+      } else {
+        // 欠阻尼弹簧：模块被唤醒时带一点回弹，机械感更足。
+        const dt = Math.min(delta, 0.05);
+        const s = spring.current;
+        s.v += (lift - s.y) * 130 * dt - s.v * 13 * dt;
+        s.y += s.v * dt;
+        group.current.position.y = s.y;
+      }
     }
     if (focus.current) {
       const mat = focus.current.material as THREE.MeshBasicMaterial;
@@ -664,17 +687,23 @@ function HarnessModule({
         6,
         delta,
       );
-      const phase = (clock.elapsedTime % 1.6) / 1.6;
-      ripple.current.scale.setScalar(1 + phase * 0.9);
-      (ripple.current.material as THREE.MeshBasicMaterial).opacity =
-        0.5 * (1 - phase) * rippleLevel.current;
+      if (reduced) {
+        ripple.current.scale.setScalar(1.2);
+        (ripple.current.material as THREE.MeshBasicMaterial).opacity =
+          0.38 * rippleLevel.current;
+      } else {
+        const phase = (clock.elapsedTime % 1.6) / 1.6;
+        ripple.current.scale.setScalar(1 + phase * 0.9);
+        (ripple.current.material as THREE.MeshBasicMaterial).opacity =
+          0.5 * (1 - phase) * rippleLevel.current;
+      }
     }
     if (arcs.current) {
       // 旋转的短弧环：模块工作时像仪表盘一样转起来。
-      arcs.current.rotation.y += delta * 1.5;
+      if (!reduced) arcs.current.rotation.y += delta * 1.5;
       arcMat.opacity = THREE.MathUtils.damp(
         arcMat.opacity,
-        active ? 0.9 : 0,
+        active ? (reduced ? 0.8 : 0.9) : 0,
         5,
         delta,
       );
