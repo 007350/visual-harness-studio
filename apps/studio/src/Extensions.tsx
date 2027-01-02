@@ -1,3 +1,4 @@
+import type { AgentConfig } from "../../../src/agent-config.ts";
 import { useEffect, useState } from "react";
 import { BookOpenText, Cable, PlugZap } from "lucide-react";
 import { connectWorkspaceMcp, type WorkspaceMcp } from "../../../src/mcp.ts";
@@ -9,15 +10,22 @@ import { createMockWorkspace } from "./mockWorkspace.ts";
 const skills = [parseSkill(review), parseSkill(repair)];
 const titles = { "review-add": "只读审查", "fix-and-verify": "修复并复核" };
 
-export function useStudioExtensions() {
+type ExtensionConfig = AgentConfig["extensions"];
+
+export function useStudioExtensions(extensions: ExtensionConfig, onChange: (value: ExtensionConfig) => void) {
   const [workspace] = useState(createMockWorkspace);
-  const [skill, setSkill] = useState<Skill>();
-  const [enabled, setEnabled] = useState(false);
+  const skill = skills.find(item => item.name === extensions.skills[0]);
+  const enabled = extensions.mcp.length > 0;
+  function setSkill(next?: Skill) {
+    onChange({ ...extensions, skills: next ? [next.name] : [] });
+  }
   const [client, setClient] = useState<WorkspaceMcp>();
   const [error, setError] = useState("");
 
   // The dock belongs to the studio. Its server always reads the current sample.
   useEffect(() => {
+    setClient(undefined);
+    setError("");
     if (!enabled) return;
     let disposed = false;
     let connection: WorkspaceMcp | undefined;
@@ -35,9 +43,7 @@ export function useStudioExtensions() {
   }, [enabled, workspace]);
 
   function toggleMcp() {
-    setClient(undefined);
-    setError("");
-    setEnabled(!enabled);
+    onChange({ ...extensions, mcp: enabled ? [] : ["add-check"] });
   }
 
   function cycleSkill() {
@@ -45,7 +51,7 @@ export function useStudioExtensions() {
     setSkill(skills[index + 1]);
   }
 
-  return { workspace, skill, setSkill, cycleSkill, client, enabled, error, toggleMcp };
+  return { workspace, skill, setSkill, cycleSkill, client: enabled ? client : undefined, enabled, error: enabled ? error : "", toggleMcp };
 }
 
 type Extensions = ReturnType<typeof useStudioExtensions>;

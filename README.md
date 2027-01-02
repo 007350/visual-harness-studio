@@ -31,6 +31,15 @@ npm run studio
 - 点击“开始一次运行”，观察模拟模型提出读写请求、工具返回结果、会话追加记录。管线上的光点表示数据方向，Loop 每收到一个新事件就会产生一次脉冲。
 - 示例使用浏览器内存中的 `add.js`。每次点击运行都会重置文件、会话和逐轮记录。默认配置和 `npm start` 都保留第 2 课的六条会话记录。
 
+### Agent 配置 v1
+
+1. 点顶部机器人按钮「Agent 配置」。可以直接保存当前工作台的组合，也可以点「新建 Agent」从默认值开始。
+2. 填写名称，选择策略、视图、技能和 MCP。点「保存并使用」后，顶部显示当前名称。再次点击可以切换、重命名、恢复默认值或删除。运行和等待审批期间锁定配置。
+3. 工作台里的调整立即生效，橙点表示尚未保存。刷新会恢复该浏览器在当前站点上最后保存的配置。换设备或清理浏览器数据前，先选择 YAML 或 JSON 导出。
+4. 试着导入[加法审查员](examples/agent.yaml)。导入只更新预览，同名配置自动加编号。确认使用后，点击「开始一次运行」，观察只读检查、主循环和回读。关闭预览不会改变工作台。
+
+格式、兼容性和 Host 权限边界见[运行环境说明](docs/runtime.md)。文件不包含任务、会话或审批记录。
+
 ### 对照三个运行模块
 
 在左侧“引擎”选择策略，再从右侧启动任务。窄屏上可用两侧按钮切换面板。
@@ -65,7 +74,11 @@ MCP 使用官方 TypeScript SDK。网页在内存中完成初始化、工具发�
 npm run studio:node
 npm run studio:node -- --skill review-add
 npm run studio:node -- --read-only
+npm run studio:node -- --config examples/agent.yaml --check
+npm run studio:node -- --config examples/agent.yaml
 ```
+
+可将示例路径换成工作台导出的文件。`--check` 仅校验和打印有效配置，不启动 MCP 或执行任务。`--config` 与 `--skill` 互斥，`--read-only` 可以进一步禁止写入。选用「写入前询问」时需要在交互终端输入 `y`，无交互终端时自动拒绝。
 
 ### 拆解与演示
 
@@ -90,6 +103,8 @@ npx tsc -p apps/studio --noEmit
 node --experimental-strip-types --test apps/studio/tests/*.mjs
 npx vite build --config apps/studio/vite.config.ts
 ```
+
+启动 `npm run studio` 后，可另开终端执行 `node --experimental-strip-types apps/studio/scripts/check-config.mjs`。这项 Playwright 测试跳过 WebGL 场景，检查配置的保存、切换、文件交换和多标签页冲突。使用自定义端口时设置 `STUDIO_URL`。
 
 ### 建模与截图
 

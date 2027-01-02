@@ -1,5 +1,6 @@
 import { Fragment, Suspense, useState, useEffect } from "react";
 import {
+  Bot,
   Orbit,
   Pause,
   StepForward,
@@ -25,10 +26,12 @@ import {
   X,
   Mouse,
 } from "lucide-react";
-import { runLoop, type LoopActivity, type LoopRuntime } from "../../../src/loop.ts";
+import type { LoopActivity } from "../../../src/loop.ts";
 import type { ContextPolicy } from "../../../src/context.ts";
-import { mockModel } from "../../../src/model.ts";
-import { runPlanThenAct, type OrchestrationPolicy, type Phase, type PhaseId } from "../../../src/orchestration.ts";
+import { runAgent, type HostBindings } from "../../../src/run-agent.ts";
+import { AgentManager } from "./AgentManager.tsx";
+import { useAgentLibrary } from "./agent-library.ts";
+import type { OrchestrationPolicy, Phase, PhaseId } from "../../../src/orchestration.ts";
 import type { PermissionPolicy, ToolCall } from "../../../src/permission.ts";
 import { SessionLog, type SessionEvent } from "../../../src/session.ts";
 import { ENGINE_ROWS, MODULES, PRESETS, type ModuleId } from "./modules.ts";
@@ -90,27 +93,28 @@ export function App() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === "Escape") home();
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) home();
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
   const [leftOpen, setLeftOpen] = useState(() => window.innerWidth >= 1150);
   const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 850);
-  const [presetId, setPresetId] =
-    useState<(typeof PRESETS)[number]["id"]>("default");
+  const [managerOpen, setManagerOpen] = useState(false);
+  const library = useAgentLibrary();
+  const { agent, setAgent } = library;
+  const { context: contextPolicy, permission: permissionPolicy, orchestration: orchestrationPolicy } = agent.modules;
+  const presetId = agent.view === "minimal" ? "minimal"
+    : orchestrationPolicy === "plan-then-act" ? "plan-then-act" : "default";
   const [selected, setSelected] = useState<ModuleId | null>(null);
   const [hovered, setHovered] = useState<ModuleId | null>(null);
-  const dock = useStudioExtensions();
+  const dock = useStudioExtensions(agent.extensions, extensions => setAgent({ ...agent, extensions }));
   const extensionsReady = !dock.enabled || !!dock.client;
   const [task, setTask] = useState("修好失败的 add() 测试");
   const [running, setRunning] = useState(false);
   const [runState, setRunState] = useState<RunState>("idle");
   const [runStatus, setRunStatus] = useState("还没运行。");
   const [events, setEvents] = useState<SessionEvent[]>([]);
-  const [contextPolicy, setContextPolicy] = useState<ContextPolicy>("full-history");
-  const [permissionPolicy, setPermissionPolicy] = useState<PermissionPolicy>("allow");
-  const [orchestrationPolicy, setOrchestrationPolicy] = useState<OrchestrationPolicy>("none");
   const [turns, setTurns] = useState<TracedTurn[]>([]);
   const [runSkill, setRunSkill] = useState<string>();
   const [phases, setPhases] = useState<Phase[]>([]);
@@ -184,13 +188,10 @@ export function App() {
     setRunState("running");
     setRunStatus("Loop 正在运行。");
     let activePhase: PhaseId = "execute";
-    const runtime: LoopRuntime = {
-      askModel: mockModel,
+    const runtime: HostBindings = {
       executeTool: dock.workspace.executeTool,
       skill: dock.skill,
       mcp: dock.client,
-      contextPolicy,
-      permissionPolicy,
       pauseMs: 1150,
       askPermission(call) {
         return new Promise((decide) => setApproval({ call, decide }));
@@ -212,16 +213,14 @@ export function App() {
     };
     try {
       const goal = task.trim() || "修好失败的 add() 测试";
-      const answer = orchestrationPolicy === "plan-then-act"
-        ? await runPlanThenAct(session, goal, runtime, (next) => {
-            if (next.id !== activePhase) setRunActivity(null);
-            activePhase = next.id;
-            setPhases((previous) => [
-              ...previous.filter((entry) => entry.id !== next.id),
-              next,
-            ]);
-          })
-        : await runLoop(session, goal, runtime);
+      const answer = await runAgent(agent, session, goal, runtime, (next) => {
+        if (next.id !== activePhase) setRunActivity(null);
+        activePhase = next.id;
+        setPhases((previous) => [
+          ...previous.filter((entry) => entry.id !== next.id),
+          next,
+        ]);
+      });
       setRunState("stopped");
       setRunStatus(`Loop 已停止。最终回答：${answer}`);
     } catch (error) {
@@ -240,13 +239,26 @@ export function App() {
   }
 
   function changeOrchestration(policy: OrchestrationPolicy) {
-    const nextPresetId = policy === "plan-then-act"
-      ? "plan-then-act"
-      : presetId === "plan-then-act" ? "default" : presetId;
-    const nextPreset = PRESETS.find((item) => item.id === nextPresetId) ?? PRESETS[0];
-    setOrchestrationPolicy(policy);
-    setPresetId(nextPresetId);
-    if (selected && !nextPreset.modules.includes(selected)) choose(null);
+    setAgent({
+      ...agent,
+      view: policy === "plan-then-act" ? "full" : agent.view,
+      modules: { ...agent.modules, orchestration: policy },
+    });
+  }
+
+  function closeManager(changed: boolean) {
+    setManagerOpen(false);
+    if (!changed) return;
+    home();
+    setEvents([]);
+    setTurns([]);
+    setPhases([]);
+    setRunSkill(undefined);
+    setRunActivity(null);
+    setPermission(null);
+    setWritePermission(null);
+    setRunState("idle");
+    setRunStatus("还没运行。");
   }
 
   return (
@@ -262,6 +274,12 @@ export function App() {
           <Box size={16} /> 云端教学 <span>/</span> {preset.title}
         </div>
         <div className="top-actions">
+          <button className="config-trigger" aria-label="Agent 配置" aria-haspopup="dialog"
+            title={agent.name + (library.dirty ? " · 未保存" : " · Agent 配置")}
+            data-testid="agent-config" data-dirty={library.dirty} disabled={running}
+            onClick={() => setManagerOpen(true)}>
+            <Bot size={17} /><span>{library.active ?? "Agent 配置"}</span>
+          </button>
           <button
             aria-label="显示模块标签"
             aria-pressed={labels}
@@ -310,8 +328,11 @@ export function App() {
                   disabled={running}
                   onClick={() => {
                     if (window.innerWidth <= 850) setLeftOpen(false);
-                    setPresetId(item.id);
-                    setOrchestrationPolicy(item.id === "plan-then-act" ? "plan-then-act" : "none");
+                    setAgent({
+                      ...agent,
+                      view: item.id === "minimal" ? "minimal" : "full",
+                      modules: { ...agent.modules, orchestration: item.id === "plan-then-act" ? "plan-then-act" : "none" },
+                    });
                     home();
                   }}
                 >
@@ -328,7 +349,7 @@ export function App() {
                 <label>
                   <Layers size={15} /> Context
                   <select data-testid="context-policy" disabled={running} value={contextPolicy}
-                    onChange={(event) => setContextPolicy(event.target.value as ContextPolicy)}>
+                    onChange={(event) => setAgent({ ...agent, modules: { ...agent.modules, context: event.target.value as ContextPolicy } })}>
                     <option value="full-history">完整历史</option>
                     <option value="hide-first-read">第 2 轮隐藏首次读取</option>
                   </select>
@@ -336,7 +357,7 @@ export function App() {
                 <label>
                   <ShieldCheck size={15} /> Permission
                   <select data-testid="permission-policy" disabled={running} value={permissionPolicy}
-                    onChange={(event) => setPermissionPolicy(event.target.value as PermissionPolicy)}>
+                    onChange={(event) => setAgent({ ...agent, modules: { ...agent.modules, permission: event.target.value as PermissionPolicy } })}>
                     <option value="allow">允许读写</option>
                     <option value="read-only">只读</option>
                     <option value="ask-before-write">写入前询问</option>
@@ -564,6 +585,7 @@ export function App() {
           ) : null}
         </aside>
       </div>
+      {managerOpen && <AgentManager library={library} close={closeManager} />}
       {approval && (
         <section className="permission-prompt" aria-labelledby="approval-heading" data-testid="permission-prompt">
           <h2 id="approval-heading"><ShieldCheck size={18} /> 是否允许写入 {approval.call.args.path}？</h2>

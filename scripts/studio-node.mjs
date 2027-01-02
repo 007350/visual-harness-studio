@@ -1,58 +1,102 @@
-// A small Node host for the same loop and skills used in the browser.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Node resolves only local, bundled capabilities. A file cannot supply a command or a path.
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { createInterface } from "node:readline/promises";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { runLoop } from "../src/loop.ts";
+import { defaultAgent, validateAgent, MAX_CONFIG_BYTES, compatibilityNote } from "../src/agent-config.ts";
+import { parseAgentFile, serializeAgent } from "../src/config-file.ts";
+import { runAgent } from "../src/run-agent.ts";
 import { connectMcpTransport } from "../src/mcp.ts";
-import { mockModel } from "../src/model.ts";
 import { SessionLog } from "../src/session.ts";
 import { parseSkill } from "../src/skills.ts";
 import { BUGGY_SOURCE } from "../src/tools.ts";
 
 const { values } = parseArgs({
   options: {
-    skill: { type: "string", default: "fix-and-verify" },
-    "read-only": { type: "boolean", default: false },
+    config: { type: "string" },
+    check: { type: "boolean" },
+    skill: { type: "string" },
+    "read-only": { type: "boolean" },
   },
 });
-if (!["fix-and-verify", "review-add"].includes(values.skill)) {
-  throw new Error("Choose --skill fix-and-verify or --skill review-add");
+
+function loadConfig() {
+  if (values.config !== undefined) {
+    if (values.skill !== undefined) throw new Error("--config 和 --skill 不能同时使用。");
+    const info = statSync(values.config);
+    if (!info.isFile() || info.size > MAX_CONFIG_BYTES) throw new Error("请提供不超过 64 KiB 的配置文件。");
+    return parseAgentFile(readFileSync(values.config, "utf8"));
+  }
+  const config = defaultAgent("Node 示例");
+  config.extensions = { skills: [values.skill ?? "fix-and-verify"], mcp: ["add-check"] };
+  return validateAgent(config);
 }
-const skillUrl = new URL(`../skills/${values.skill}/SKILL.md`, import.meta.url);
-const skill = parseSkill(readFileSync(skillUrl, "utf8"));
-const cwd = mkdtempSync(join(tmpdir(), "studio-add-"));
-const path = join(cwd, "add.js");
-const session = new SessionLog();
-let mcp;
-try {
-  writeFileSync(path, BUGGY_SOURCE);
-  mcp = await connectMcpTransport(new StdioClientTransport({
-    command: process.execPath,
-    args: ["--experimental-strip-types", fileURLToPath(new URL("./add-server.mjs", import.meta.url))],
-    cwd,
-  }), { bundledChecker: true });
-  console.log(`[stdio] ${mcp.serverInfo.name} · ${mcp.tools.map(tool => tool.name).join(", ")}`);
-  console.log(`[skill] ${skill.name}`);
-  await runLoop(session, "检查 add.js 的加法实现", {
-    skill, mcp, askModel: mockModel,
-    permissionPolicy: values["read-only"] ? "read-only" : "allow",
-    executeTool({ name, args }) {
-      if (args.path === "add.js") {
-        if (name === "read_file") return { name, ok: true, output: readFileSync(path, "utf8") };
-        if (name === "write_file" && typeof args.content === "string") {
-          writeFileSync(path, args.content);
-          return { name, ok: true, output: "wrote add.js" };
+
+async function askPermission(call) {
+  if (!process.stdin.isTTY) {
+    console.error("当前没有交互终端，已拒绝写入。");
+    return false;
+  }
+  const prompt = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    const response = await prompt.question(`允许 ${call.name} ${JSON.stringify(call.args)}？[y/N] `);
+    return response.trim().toLowerCase() === "y";
+  } finally {
+    prompt.close();
+  }
+}
+
+async function execute(config) {
+  const name = config.extensions.skills[0];
+  const skill = name ? parseSkill(readFileSync(new URL(`../skills/${name}/SKILL.md`, import.meta.url), "utf8")) : undefined;
+  const cwd = mkdtempSync(join(tmpdir(), "studio-add-"));
+  const path = join(cwd, "add.js");
+  let mcp;
+  try {
+    writeFileSync(path, BUGGY_SOURCE);
+    if (config.extensions.mcp.length) {
+      mcp = await connectMcpTransport(new StdioClientTransport({
+        command: process.execPath,
+        args: ["--experimental-strip-types", fileURLToPath(new URL("./add-server.mjs", import.meta.url))],
+        cwd,
+      }), { bundledChecker: true });
+      console.log(`[stdio] ${mcp.serverInfo.name} · ${mcp.tools.map(tool => tool.name).join(", ")}`);
+    }
+    if (skill) console.log(`[skill] ${skill.name}`);
+    const answer = await runAgent(config, new SessionLog(), "检查 add.js 的加法实现", {
+      skill, mcp, askPermission,
+      executeTool({ name, args }) {
+        if (args.path === "add.js") {
+          if (name === "read_file") return { name, ok: true, output: readFileSync(path, "utf8") };
+          if (name === "write_file" && typeof args.content === "string") {
+            writeFileSync(path, args.content);
+            return { name, ok: true, output: "wrote add.js" };
+          }
         }
-      }
-      return { name, ok: false, output: "Only the sample file add.js is supported." };
-    },
-    onUpdate(events) { console.log(JSON.stringify(events.at(-1))); },
-  });
-  console.log("[add.js]", readFileSync(path, "utf8").trim());
-} finally {
-  try { await mcp?.close(); }
-  finally { rmSync(cwd, { recursive: true, force: true }); }
+        return { name, ok: false, output: "Only the sample file add.js is supported." };
+      },
+      onUpdate(events) { console.log(JSON.stringify(events.at(-1))); },
+    }, phase => console.log(`[phase] ${phase.id} · ${phase.detail}`));
+    console.log("[answer]", answer);
+    console.log("[add.js]", readFileSync(path, "utf8").trim());
+  } finally {
+    try { await mcp?.close(); }
+    finally { rmSync(cwd, { recursive: true, force: true }); }
+  }
+}
+
+try {
+  const config = loadConfig();
+  if (values["read-only"]) config.modules.permission = "read-only";
+  console.log(`[agent] ${config.name}`);
+  const note = compatibilityNote(config);
+  if (note) console.log(note);
+  if (values.check) console.log(serializeAgent(config));
+  else await execute(config);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }

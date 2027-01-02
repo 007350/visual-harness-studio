@@ -1,0 +1,14 @@
+version: 1
+name: 加法审查员
+modules:
+  loop: react-loop
+  model: mock-model
+  session: event-log
+  tools: typed-tools
+  context: full-history
+  permission: read-only
+  orchestration: plan-then-act
+extensions:
+  skills: [review-add]
+  mcp: [add-check]
+view: full

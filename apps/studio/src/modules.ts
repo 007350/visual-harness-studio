@@ -1,3 +1,5 @@
+import { engines } from "../../../src/agent-config.ts";
+
 export type ModuleId =
   | "loop"
   | "context"
@@ -13,7 +15,7 @@ export type StudioModule = {
   title: string;
   accent: string;
   position: [number, number, number];
-  engines: string[];
+  engines: readonly string[];
   explain: {
     role: string;
     without: string;
@@ -34,7 +36,7 @@ export const MODULES: StudioModule[] = [
     title: "Loop",
     accent: "#2f7fe0",
     position: [0, 0, 0],
-    engines: ["react-loop"],
+    engines: engines.loop,
     explain: {
       role: "循环决定何时继续、何时停止。它反复读会话，再问模型下一步。",
       without: "没有循环，模型只会回答一次，任务不会自己往下走。",
@@ -46,7 +48,7 @@ export const MODULES: StudioModule[] = [
     title: "Context",
     accent: "#10a3c4",
     position: ringPosition(0),
-    engines: ["full-history", "hide-first-read"],
+    engines: engines.context,
     explain: {
       role: "上下文决定这一轮模型能看见什么。",
       without: "没有它，模型可能看见全部历史，或什么都对不上。",
@@ -58,7 +60,7 @@ export const MODULES: StudioModule[] = [
     title: "Model",
     accent: "#7a5cf0",
     position: ringPosition(1),
-    engines: ["mock-model"],
+    engines: engines.model,
     explain: {
       role: "模型根据当前会话提出下一步。它自己不改文件。",
       without: "没有模型，循环不知道下一步该做什么。",
@@ -70,7 +72,7 @@ export const MODULES: StudioModule[] = [
     title: "Permission",
     accent: "#e9a11b",
     position: ringPosition(2),
-    engines: ["allow", "read-only", "ask-before-write"],
+    engines: engines.permission,
     explain: {
       role: "权限决定工具能不能跑。",
       without: "没有权限，任何工具调用都会直接执行。",
@@ -82,7 +84,7 @@ export const MODULES: StudioModule[] = [
     title: "Tools",
     accent: "#14a37a",
     position: ringPosition(3),
-    engines: ["typed-tools", "shell-only"],
+    engines: engines.tools,
     explain: {
       role: "工具真正读写文件、搜索、执行命令。模型只能提出调用。",
       without: "没有工具，模型说要改文件，磁盘上什么也不会变。",
@@ -94,11 +96,11 @@ export const MODULES: StudioModule[] = [
     title: "Session",
     accent: "#e2578b",
     position: ringPosition(4),
-    engines: ["append-only-log"],
+    engines: engines.session,
     explain: {
       role: "会话是只追加的日志，也是唯一事实源。",
       without: "没有会话，循环只能靠旁边的临时记忆，对不上发生过什么。",
-      swap: "现在的引擎是 append-only-log。",
+      swap: "现在的引擎是 event-log。",
     },
   },
   {
@@ -106,7 +108,7 @@ export const MODULES: StudioModule[] = [
     title: "Orchestration",
     accent: "#f07a4b",
     position: ringPosition(5),
-    engines: ["none", "plan-then-act"],
+    engines: engines.orchestration,
     explain: {
       role: "编排决定要不要派生子任务。",
       without: "没有它，所有工作都挤在同一条循环里。",
