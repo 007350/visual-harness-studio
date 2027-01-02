@@ -1,3 +1,4 @@
+import { checkAddSource } from "./add-check.ts";
 import { runLoop, type LoopRuntime } from "./loop.ts";
 import { BUGGY_FILE, mockModel, type ModelStep } from "./model.ts";
 import { lastToolResult, SessionLog, type SessionEvent } from "./session.ts";
@@ -13,7 +14,8 @@ export async function runPlanThenAct(
   runtime: Omit<LoopRuntime, "askModel" | "handoff">,
   onPhase?: (phase: Phase) => void,
 ) {
-  onPhase?.({ id: "plan", detail: "检查 add.js → 根据检查结果修复 → 回读验证。" });
+  const review = runtime.skill?.name === "review-add";
+  onPhase?.({ id: "plan", detail: review ? "检查 add.js → 审查实现 → 回读确认。" : "检查 add.js → 根据检查结果修复 → 回读验证。" });
   if (runtime.pauseMs) await new Promise((resolve) => setTimeout(resolve, runtime.pauseMs));
 
   const inspection = await readOnlyPhase("inspect", "派发只读子任务，检查 add.js。", "检查结果已交给主循环。", runtime, onPhase);
@@ -28,8 +30,11 @@ export async function runPlanThenAct(
   });
 
   const verification = await readOnlyPhase("verify", "派发只读子任务，回读 add.js。", "回读结果已交给编排模块。", runtime, onPhase);
-  const verified = verification?.ok && verification.output.includes("return a + b;");
-  const summary = `${answer} ${verified ? "回读确认 add.js 已使用加法。" : "回读未确认修复。"}`;
+  const operation = verification?.ok ? checkAddSource(verification.output) : "unknown";
+  let detail = "回读未确认修复。";
+  if (operation === "addition") detail = "回读确认 add.js 已使用加法。";
+  else if (review) detail = operation === "subtraction" ? "回读确认 add.js 使用减法。" : "回读未能确认 add.js 的实现。";
+  const summary = `${answer} ${detail}`;
   onPhase?.({ id: "summary", detail: summary });
   return summary;
 }
@@ -44,6 +49,7 @@ async function readOnlyPhase(
   const session = new SessionLog();
   await runLoop(session, task, {
     ...runtime,
+    skill: undefined,
     permissionPolicy: "read-only",
     onUpdate(events, status) {
       onPhase?.({ id, detail: status === "stopped" ? done : task, events });

@@ -24,6 +24,7 @@ import {
 } from "./modules.ts";
 import { transfersFor, type Motion } from "./mechanisms.ts";
 import { MotionContext } from "./scene/Motion.tsx";
+import { ExtensionDocks, type DockControls } from "./scene/ExtensionDocks.tsx";
 import { ModuleBody } from "./scene/bodies.tsx";
 import { MAT, glowTexture, lampMaterial } from "./scene/materials.ts";
 import { plateGeometry } from "./scene/parts.tsx";
@@ -34,6 +35,7 @@ type SceneProps = {
   selected: ModuleId | null;
   hovered: ModuleId | null;
   motion: Motion;
+  extensions: DockControls;
   labels: boolean;
   reset: number;
   onHover: (id: ModuleId | null) => void;
@@ -204,6 +206,9 @@ export function StudioScene(props: SceneProps) {
         </mesh>
         <group scale={SCENE_SCALE}>
           <Platform />
+          <ExtensionDocks dock={props.extensions} running={running}
+            reading={running && props.motion.activity?.kind === "context" && !!props.motion.activity.input.skill}
+            checking={running && props.motion.activity?.kind === "tool" && props.motion.activity.call.name === "check_add"} />
           {PIPE_LINKS.filter(
             ([from, to]) =>
               props.visible.includes(from) && props.visible.includes(to),

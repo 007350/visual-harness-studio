@@ -50,7 +50,7 @@ export const MODULES: StudioModule[] = [
     explain: {
       role: "上下文决定这一轮模型能看见什么。",
       without: "没有它，模型可能看见全部历史，或什么都对不上。",
-      swap: "先用完整历史运行，再试试第 2 轮隐藏首次读取。任务面板可以回看逐轮输入。",
+      swap: "可以隐藏首次读取，或插入 Skills 卡带。打开模型上下文，对照每轮收到的指令和记录。",
     },
   },
   {
@@ -86,7 +86,7 @@ export const MODULES: StudioModule[] = [
     explain: {
       role: "工具真正读写文件、搜索、执行命令。模型只能提出调用。",
       without: "没有工具，模型说要改文件，磁盘上什么也不会变。",
-      swap: "这里使用内存中的读写工具，也可以设计成调用 shell 的工具。",
+      swap: "这里使用浏览器内存中的读写工具。连接 MCP 后还可以调用 check_add 检查代码。",
     },
   },
   {
@@ -122,7 +122,7 @@ export const MODULES: StudioModule[] = [
     explain: {
       role: "Host 提供运行入口，并把任务和工具结果显示在终端上。",
       without: "没有 Host，模块没有地方被看见和组装。",
-      swap: "同一套循环可以接入命令行或浏览器工作室。",
+      swap: "网页使用独立的教学样例。Node 示例通过标准输入输出连接独立的 MCP 进程。",
     },
   },
 ];

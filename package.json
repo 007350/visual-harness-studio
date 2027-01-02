@@ -4,12 +4,14 @@
   "type": "module",
   "scripts": {
     "start": "node --experimental-strip-types src/main.ts",
-    "studio": "vite --config apps/studio/vite.config.ts"
+    "studio": "vite --config apps/studio/vite.config.ts",
+    "studio:node": "node --experimental-strip-types scripts/studio-node.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.4",

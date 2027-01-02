@@ -32,7 +32,7 @@ import { runPlanThenAct, type OrchestrationPolicy, type Phase, type PhaseId } fr
 import type { PermissionPolicy, ToolCall } from "../../../src/permission.ts";
 import { SessionLog, type SessionEvent } from "../../../src/session.ts";
 import { ENGINE_ROWS, MODULES, PRESETS, type ModuleId } from "./modules.ts";
-import { createMockWorkspace } from "./mockWorkspace.ts";
+import { ExtensionControls, useStudioExtensions } from "./Extensions.tsx";
 import { lessons, notes, type Demo } from "./mechanisms.ts";
 import { StudioScene } from "./StudioScene.tsx";
 import { ContextTrace, OrchestrationTrace, type TracedTurn } from "./RunTrace.tsx";
@@ -101,6 +101,8 @@ export function App() {
     useState<(typeof PRESETS)[number]["id"]>("default");
   const [selected, setSelected] = useState<ModuleId | null>(null);
   const [hovered, setHovered] = useState<ModuleId | null>(null);
+  const dock = useStudioExtensions();
+  const extensionsReady = !dock.enabled || !!dock.client;
   const [task, setTask] = useState("修好失败的 add() 测试");
   const [running, setRunning] = useState(false);
   const [runState, setRunState] = useState<RunState>("idle");
@@ -110,6 +112,7 @@ export function App() {
   const [permissionPolicy, setPermissionPolicy] = useState<PermissionPolicy>("allow");
   const [orchestrationPolicy, setOrchestrationPolicy] = useState<OrchestrationPolicy>("none");
   const [turns, setTurns] = useState<TracedTurn[]>([]);
+  const [runSkill, setRunSkill] = useState<string>();
   const [phases, setPhases] = useState<Phase[]>([]);
   const [runNumber, setRunNumber] = useState(0);
   const [runActivity, setRunActivity] = useState<LoopActivity | null>(null);
@@ -165,14 +168,15 @@ export function App() {
   }, []);
 
   async function startRun() {
-    if (running) return;
+    if (running || !extensionsReady) return;
     const session = new SessionLog();
-    const workspace = createMockWorkspace();
+    dock.workspace.reset();
     setDemo(null);
     setRunning(true);
     setEvents([]);
     setTurns([]);
     setPhases([]);
+    setRunSkill(dock.skill?.name);
     setRunNumber((number) => number + 1);
     setRunActivity(null);
     setPermission(null);
@@ -182,7 +186,9 @@ export function App() {
     let activePhase: PhaseId = "execute";
     const runtime: LoopRuntime = {
       askModel: mockModel,
-      executeTool: workspace.executeTool,
+      executeTool: dock.workspace.executeTool,
+      skill: dock.skill,
+      mcp: dock.client,
       contextPolicy,
       permissionPolicy,
       pauseMs: 1150,
@@ -253,7 +259,7 @@ export function App() {
           Harness Studio
         </div>
         <div className="view-title">
-          <Box size={16} /> 3D 工作室 <span>/</span> {preset.title}
+          <Box size={16} /> 云端教学 <span>/</span> {preset.title}
         </div>
         <div className="top-actions">
           <button
@@ -345,17 +351,21 @@ export function App() {
                   </select>
                 </label>
               </div>
-              {ENGINE_ROWS.map((engine) => {
-                const Icon = icons[engine.id];
-                return (
-                  <div key={engine.id} className="engine-row">
-                    <span className="engine-mark">
-                      <Icon size={16} />
-                    </span>
-                    {engine.id}
-                  </div>
-                );
-              })}
+              <ExtensionControls dock={dock} running={running} />
+              <details className="builtin-engines">
+                <summary>内置引擎</summary>
+                {ENGINE_ROWS.map((engine) => {
+                  const Icon = icons[engine.id];
+                  return (
+                    <div key={engine.id} className="engine-row">
+                      <span className="engine-mark">
+                        <Icon size={16} />
+                      </span>
+                      {engine.id}
+                    </div>
+                  );
+                })}
+              </details>
             </>
           ) : null}
         </aside>
@@ -367,6 +377,10 @@ export function App() {
               selected={selected}
               hovered={hovered}
               motion={{ events: phases.at(-1)?.events ?? events, running, demo, separated, activity: runActivity, permission: gateState, phase, context: turns.at(-1) }}
+              extensions={{
+                skill: dock.skill?.name, connected: !!dock.client,
+                onSkill: dock.cycleSkill, onPlug: dock.toggleMcp,
+              }}
               labels={labels}
               reset={reset}
               onHover={setHovered}
@@ -496,9 +510,11 @@ export function App() {
               <h3>
                 <Crosshair size={16} /> 任务
               </h3>
+              <p className="workspace-note">教学沙盒 · 每次重置 add.js</p>
               <textarea
                 className="task"
                 aria-label="任务内容"
+                disabled={running}
                 value={task}
                 onChange={(event) => setTask(event.target.value)}
               />
@@ -506,13 +522,13 @@ export function App() {
                 className="run"
                 type="button"
                 data-testid="start-run"
-                disabled={running}
+                disabled={running || !extensionsReady}
                 onClick={() => {
                   void startRun();
                 }}
               >
                 <Play size={15} fill="currentColor" />{" "}
-                {running ? "Loop 运行中" : "开始一次运行"}
+                {running ? "Loop 运行中" : extensionsReady ? "开始一次运行" : dock.error ? "请先断开故障服务" : "等待 MCP 连接"}
               </button>
               <p
                 className="run-status"
@@ -539,7 +555,7 @@ export function App() {
                 )}
               </div>
               {turns.length > 0 && <ContextTrace key={runNumber} turns={turns} events={events} phases={phases} />}
-              {phases.length > 0 && <OrchestrationTrace phases={phases} running={running} />}
+              {phases.length > 0 && <OrchestrationTrace phases={phases} running={running} review={runSkill === "review-add"} />}
               <h3>
                 <Activity size={16} /> 活动
               </h3>
@@ -600,7 +616,7 @@ function runSummary(
 ): string {
   if (id === "context" && turns.length) {
     const turn = turns.at(-1)!;
-    return `第 ${turn.turn} 轮模型看到了 ${turn.visible.length} 条记录。${turn.hidden.length ? `隐藏的第 ${turn.hidden.join("、")} 条记录仍保存在会话中。` : "本轮传入完整历史。"}`;
+    return `第 ${turn.turn} 轮模型看到了 ${turn.visible.length} 条记录。${turn.skill ? "已加载 " + turn.skill.name + "。" : ""}${turn.hidden.length ? `隐藏的第 ${turn.hidden.join("、")} 条记录仍保存在会话中。` : "本轮传入完整历史。"}`;
   }
   if (id === "permission" && permission) return activityText(permission);
   if (id === "orchestration" && phases.length) return phases.at(-1)!.detail;

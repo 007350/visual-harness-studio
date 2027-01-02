@@ -1,12 +1,21 @@
+import type { McpTool } from "./mcp.ts";
 import type { SessionEvent } from "./session.ts";
+import type { Skill } from "./skills.ts";
 
 export const contextPolicies = ["full-history", "hide-first-read"] as const;
 export type ContextPolicy = (typeof contextPolicies)[number];
+export type ContextInput = ReturnType<typeof buildContext>;
+
+type ContextExtensions = {
+  skill?: Skill;
+  mcpTools?: readonly McpTool[];
+};
 
 export function buildContext(
   history: readonly SessionEvent[],
   turn: number,
   policy: ContextPolicy = "full-history",
+  extensions: ContextExtensions = {},
 ) {
   const hidden = new Set<number>();
   if (policy === "hide-first-read" && turn === 2) {
@@ -21,7 +30,14 @@ export function buildContext(
   const visible = history.flatMap((event, index) =>
     hidden.has(index) ? [] : [{ number: index + 1, event: copyEvent(event) }],
   );
-  return { turn, policy, visible, hidden: [...hidden].map((index) => index + 1) };
+  return {
+    turn,
+    policy,
+    visible,
+    hidden: [...hidden].map((index) => index + 1),
+    skill: extensions.skill && Object.freeze({ ...extensions.skill }),
+    mcpTools: structuredClone(extensions.mcpTools ?? []),
+  };
 }
 
 function copyEvent(event: SessionEvent): SessionEvent {

@@ -1574,3 +1574,71 @@ textarea:focus-visible {
   font-size: 12px;
 }
 .permission-prompt div { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Teaching extensions. Keep the selectable controls above the fixed engines. */
+.extension-controls {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 6px;
+  color: var(--ink-700);
+  font-size: 12px;
+}
+.panel .extension-controls h3 { margin: 9px 0 12px; }
+.extension-controls .run-policies { margin-bottom: 6px; }
+.extension-detail, .builtin-engines { font-size: 12px; overflow-wrap: anywhere; }
+.extension-detail summary, .builtin-engines summary {
+  color: var(--accent-700);
+  cursor: pointer;
+  padding-block: 4px;
+}
+.extension-detail pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  margin: 4px 0;
+  background: var(--surface-soft);
+  border-radius: 8px;
+  line-height: 1.6;
+  font: inherit;
+}
+.extension-detail code { font-family: var(--font-mono); }
+.mcp-switch {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 0;
+  color: var(--ink-700);
+  font: inherit;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.mcp-switch svg { color: var(--accent-700); }
+.mcp-switch:disabled { cursor: default; opacity: .7; }
+.switch-track {
+  width: 32px;
+  padding: 3px;
+  margin-left: auto;
+  border-radius: 12px;
+  background: #8190a0;
+}
+.switch-track::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.mcp-switch[aria-checked="true"] .switch-track { background: #167665; }
+.mcp-switch[aria-checked="true"] .switch-track::before { transform: translateX(12px); }
+.mcp-state { color: var(--ink-500); overflow-wrap: anywhere; }
+.mcp-state[data-connected="true"] { color: #167665; }
+.mcp-error { color: #993412; }
+.builtin-engines { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.builtin-engines summary { color: var(--ink-500); }
+.run-trace .extension-detail { margin: 6px 0; }
+.workspace-note { margin: -4px 0 8px; font-size: 12px; color: var(--ink-500); }

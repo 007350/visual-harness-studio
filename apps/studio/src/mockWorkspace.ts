@@ -9,6 +9,10 @@ export function createMockWorkspace() {
   const files = new Map<string, string>([[BUGGY_FILE, BUGGY_SOURCE]]);
 
   return {
+    reset() {
+      files.clear();
+      files.set(BUGGY_FILE, BUGGY_SOURCE);
+    },
     executeTool(call: { name: string; args: Record<string, string> }) {
       if (call.name === "read_file") {
         const path = call.args.path;

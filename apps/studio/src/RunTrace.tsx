@@ -39,7 +39,7 @@ export function ContextTrace({ turns, events, phases }: {
     <section className="run-trace" data-testid="context-trace">
       <h3><Layers size={16} /> 模型上下文</h3>
       <p className="trace-hint">
-        每一轮模型都从会话里重新读记录。点上面的轮次，对照会话里存了什么、这一轮模型实际看到了什么。
+        每一轮模型都从会话里重新读记录。选择下方轮次，对照会话里存了什么、这一轮模型实际看到了什么。
       </p>
       <div className="context-rounds" aria-label="模型轮次">
         {turns.map((entry, number) => (
@@ -49,6 +49,18 @@ export function ContextTrace({ turns, events, phases }: {
           </button>
         ))}
       </div>
+      {turn.skill && (
+        <details className="extension-detail" data-testid="context-skill" key={turn.skill.name}>
+          <summary>技能指令 · {turn.skill.name}</summary>
+          <pre>{turn.skill.instructions}</pre>
+        </details>
+      )}
+      {turn.mcpTools.map(tool => (
+        <details key={tool.name} className="extension-detail" data-testid="context-mcp">
+          <summary>MCP 工具 · {tool.name}</summary>
+          <pre>{tool.description}{"\n"}{JSON.stringify(tool.inputSchema, null, 2)}</pre>
+        </details>
+      ))}
       <div className="context-compare">
         <div>
           <h4>会话记录（{count}）</h4>
@@ -77,7 +89,7 @@ export function ContextTrace({ turns, events, phases }: {
       </div>
       <p data-testid="context-next-step">{turn.step.kind === "tool_call" ? `模型接下来请求 ${turn.step.name}。` : "模型接下来给出最终回答。"}</p>
       {turn.hidden.length > 0 && turn.step.kind === "tool_call" && turn.step.name === "read_file" && (
-        <p>首次读取仍保存在会话中。这一轮模型只看到了任务，因此再次读取。</p>
+        <p>首次读取仍保存在会话中。本轮看不到首次读取结果，因此再次读取。</p>
       )}
     </section>
   );
@@ -135,7 +147,11 @@ type Fact = {
 
 type ToolChip = { name: string; state: "ok" | "bad" | "pending" };
 
-export function OrchestrationTrace({ phases, running = false }: { phases: Phase[]; running?: boolean }) {
+export function OrchestrationTrace({ phases, running, review }: { phases: Phase[]; running: boolean; review: boolean }) {
+  const reviewSteps: Partial<Record<PhaseId, string>> = {
+    execute: "主循环根据检查结果给出审查意见，只读技能不会请求写入。",
+    verify: "小助手再次读取文件，核对审查结论和文件内容。",
+  };
   const helpers = phases.filter(({ id }) => id === "inspect" || id === "verify").length;
   const writes = phases.reduce(
     (total, phase) =>
@@ -161,7 +177,7 @@ export function OrchestrationTrace({ phases, running = false }: { phases: Phase[
           const look = phaseLook[phase.id];
           const Icon = look.Icon;
           const active = running && index === phases.length - 1;
-          const fact = factFor(phase, phases, active);
+          const fact = factFor(phase, phases, active, review);
           const calls = phase.id === "execute" ? toolCalls(phase.events ?? []) : [];
           const handoff = phase.id === "execute" && (phase.events ?? []).some((event) => event.type === "handoff");
           const planSteps =
@@ -181,7 +197,7 @@ export function OrchestrationTrace({ phases, running = false }: { phases: Phase[
                   <strong>{phaseTitle[phase.id]}</strong>
                   <span className="orch-who">{look.who}</span>
                 </div>
-                <p className="orch-what">{look.what}</p>
+                <p className="orch-what">{(review && reviewSteps[phase.id]) || look.what}</p>
                 {planSteps.length > 0 && (
                   <ol className="orch-plan">
                     {planSteps.map((step, stepIndex) => (
@@ -275,7 +291,7 @@ export function OrchestrationTrace({ phases, running = false }: { phases: Phase[
   );
 }
 
-function factFor(phase: Phase, phases: readonly Phase[], active: boolean): Fact | null {
+function factFor(phase: Phase, phases: readonly Phase[], active: boolean, review: boolean): Fact | null {
   const events = phase.events ?? [];
   const path = pathOf(events);
   if (phase.id === "inspect") {
@@ -287,12 +303,14 @@ function factFor(phase: Phase, phases: readonly Phase[], active: boolean): Fact 
     return active ? { tone: "info", text: `小助手正在读 ${path}…`, pending: true } : null;
   }
   if (phase.id === "execute") {
+    const check = lastResult(events, "check_add");
+    if (check) return { tone: check.ok ? "info" : "bad", text: "MCP · check_add", code: check.output };
     const write = lastResult(events, "write_file");
     if (write && write.ok) return { tone: "ok", text: `写入成功，新内容已经写进 ${path}。` };
     if (write) return { tone: "bad", text: `${denialText(write.output)}，${path} 保持原样。`, code: gist(write.output) };
     const calls = toolCalls(events);
     const pending = calls.at(-1);
-    if (pending) {
+    if (pending?.state === "pending") {
       return { tone: "info", text: `主循环请工具执行 ${pending.name}，正在等结果…`, pending: true };
     }
     if (events.some((event) => event.type === "final")) {
@@ -307,6 +325,7 @@ function factFor(phase: Phase, phases: readonly Phase[], active: boolean): Fact 
       const afterLine = gist(read.output);
       const beforeLine = before && before.ok ? gist(before.output) : undefined;
       if (beforeLine !== undefined && beforeLine === afterLine) {
+        if (review) return { tone: "info", text: "只读审查结束，文件保持原样。", code: afterLine };
         return { tone: "bad", text: "小助手读回来还是原样，这次改动没有生效：", code: afterLine };
       }
       if (beforeLine !== undefined) {
