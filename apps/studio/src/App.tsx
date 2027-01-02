@@ -539,7 +539,7 @@ export function App() {
                 )}
               </div>
               {turns.length > 0 && <ContextTrace key={runNumber} turns={turns} events={events} phases={phases} />}
-              {phases.length > 0 && <OrchestrationTrace phases={phases} />}
+              {phases.length > 0 && <OrchestrationTrace phases={phases} running={running} />}
               <h3>
                 <Activity size={16} /> 活动
               </h3>
