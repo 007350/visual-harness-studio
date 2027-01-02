@@ -269,8 +269,8 @@ export const MAT = {
   }),
   /** 冷灰壳体 */
   shellCool: phys({
-    color: "#aeb5be",
-    metalness: 0.72,
+    color: "#cfd4da",
+    metalness: 0.6,
     roughness: 0.4,
     roughnessMap: getBeadBlast(),
     clearcoat: 0.08,
@@ -312,9 +312,9 @@ export const MAT = {
   }),
   /** 石墨色阳极铝 */
   gunmetal: phys({
-    color: "#384253",
-    metalness: 0.81,
-    roughness: 0.38,
+    color: "#6c7581",
+    metalness: 0.72,
+    roughness: 0.4,
     roughnessMap: getBeadBlast(),
     envMapIntensity: 1.0,
   }),
@@ -327,15 +327,15 @@ export const MAT = {
   }),
   /** 深色凹槽、阴影缝 */
   recess: std({
-    color: "#1b1f25",
+    color: "#2a3038",
     metalness: 0.4,
     roughness: 0.66,
     envMapIntensity: 0.4,
   }),
   /** 橡胶 / 防滑垫 */
   rubber: std({
-    color: "#1c1f24",
-    metalness: 0.02,
+    color: "#2f353c",
+    metalness: 0.05,
     roughness: 0.94,
   }),
   /** 黄铜 */
@@ -372,6 +372,15 @@ export const MAT = {
     roughness: 0.56,
     clearcoat: 0.12,
     clearcoatRoughness: 0.4,
+    envMapIntensity: 0.8,
+  }),
+  /** 电路板 */
+  pcb: phys({
+    color: "#1f7a4b",
+    metalness: 0.12,
+    roughness: 0.42,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.3,
     envMapIntensity: 0.8,
   }),
   /** 线缆护套 */
@@ -448,8 +457,8 @@ export function accentMaterials(accent: string): AccentSet {
   const ink = new THREE.Color("#141922");
   const set: AccentSet = {
     anodized: phys({
-      color: base.clone().lerp(ink, 0.2),
-      metalness: 0.92,
+      color: base.clone().lerp(ink, 0.06),
+      metalness: 0.7,
       roughness: 0.34,
       roughnessMap: getBeadBlast(),
       envMapIntensity: 1.1,
@@ -463,8 +472,8 @@ export function accentMaterials(accent: string): AccentSet {
       envMapIntensity: 0.95,
     }),
     deep: phys({
-      color: base.clone().lerp(ink, 0.62),
-      metalness: 0.84,
+      color: base.clone().lerp(ink, 0.36),
+      metalness: 0.55,
       roughness: 0.4,
       envMapIntensity: 0.95,
     }),

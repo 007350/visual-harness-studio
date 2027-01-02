@@ -6,6 +6,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { createWrenchGeometry } from "../icons.tsx";
 import type { ModuleId } from "../modules.ts";
+import { CREAM, Model } from "./Platform.tsx";
 import { MAT, accentMaterials, chipBoardTexture, decalTexture, glassMaterial, nameplateTexture, type Euler3, type Vec3 } from "./materials.ts";
 import {
   BoltSet,
@@ -18,7 +19,6 @@ import {
   TickRing,
   framePlateGeometry,
   gearGeometry,
-  grilleGeometry,
   hexPrismGeometry,
   plateGeometry,
   turnedGeometry,
@@ -203,8 +203,8 @@ function ModelBody({ accent }: { accent: string }) {
 
   return (
     <group>
-      {/* 深色基板 */}
-      <mesh geometry={MODEL_BASE} position={[0, -0.463, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} castShadow receiveShadow />
+      {/* 奶白色芯片封装体 */}
+      <mesh geometry={MODEL_BASE} position={[0, -0.463, 0]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
       {/* 镀金 PGA 针脚阵列 */}
       <Instanced geometry={MODEL_PIN} material={pinsMaterial} items={MODEL_PINS} />
       <Layer height={0.3}>
@@ -212,7 +212,7 @@ function ModelBody({ accent }: { accent: string }) {
         <mesh geometry={MODEL_SOCKET} position={[0, -0.384, 0]} material={MAT.shellCool} castShadow receiveShadow />
         <BoltSet items={MODEL_SOCKET_BOLTS} material={MAT.chrome} />
         {/* 基板内芯：深紫阻焊 + 金走线 */}
-        <mesh geometry={MODEL_SUBSTRATE} position={[0, -0.41, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.blackMetal} />
+        <mesh geometry={MODEL_SUBSTRATE} position={[0, -0.41, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.silver} />
         {board ? (
           <mesh position={[0, -0.392, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[0.9, 0.9]} />
@@ -267,8 +267,8 @@ function ModelBody({ accent }: { accent: string }) {
 
 const CTX_BASE = plateGeometry(1.5, 1.1, 0.05, 0.06, 0.014);
 const CTX_DECK = plateGeometry(1.26, 0.86, 0.012, 0.04, 0.006);
-const CTX_CLAMP_SIDE = plateGeometry(0.15, 0.98, 0.03, 0.03, 0.01);
-const CTX_CLAMP_REAR = plateGeometry(1.42, 0.15, 0.03, 0.03, 0.01);
+const CTX_CLAMP_SIDE = plateGeometry(0.2, 1.0, 0.07, 0.03, 0.012);
+const CTX_CLAMP_REAR = plateGeometry(1.5, 0.2, 0.07, 0.03, 0.012);
 const CTX_SHEET = plateGeometry(1.12, 0.64, 0.016, 0.04, 0.008);
 const CTX_STRIP = new THREE.BoxGeometry(0.52, 0.012, 0.026);
 const CTX_CLIP = new THREE.BoxGeometry(0.07, 0.03, 0.042);
@@ -286,11 +286,11 @@ function ContextBody({ accent }: { accent: string }) {
     () =>
       (
         [
-          ["#2b93bd", 0.42],
-          ["#3aa6cd", 0.35],
-          ["#57bcdc", 0.29],
-          ["#7ad0e8", 0.23],
-          ["#a0e0f2", 0.19],
+          ["#12a6d8", 0.52],
+          ["#22b8e6", 0.46],
+          ["#3fc8ee", 0.4],
+          ["#66d6f3", 0.34],
+          ["#92e2f7", 0.28],
         ] as const
       ).map(([color, opacity]) => glassMaterial(color, opacity)),
     [],
@@ -341,7 +341,7 @@ function ContextBody({ accent }: { accent: string }) {
 
   return (
     <group>
-      <mesh geometry={CTX_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
+      <mesh geometry={CTX_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
       <mesh geometry={CTX_DECK} position={[0, -0.416, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} />
       {/* 导柱与法兰 */}
       <Instanced geometry={postGeometry} material={MAT.chrome} items={postItems} />
@@ -352,7 +352,7 @@ function ContextBody({ accent }: { accent: string }) {
           geometry={CTX_CLAMP_SIDE}
           position={[-0.645, 0.403, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          material={MAT.brushed}
+          material={CREAM}
           castShadow
           receiveShadow
         />
@@ -360,7 +360,7 @@ function ContextBody({ accent }: { accent: string }) {
           geometry={CTX_CLAMP_SIDE}
           position={[0.645, 0.403, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          material={MAT.brushed}
+          material={CREAM}
           castShadow
           receiveShadow
         />
@@ -368,7 +368,7 @@ function ContextBody({ accent }: { accent: string }) {
           geometry={CTX_CLAMP_REAR}
           position={[0, 0.403, -0.42]}
           rotation={[-Math.PI / 2, 0, 0]}
-          material={MAT.brushed}
+          material={CREAM}
           castShadow
           receiveShadow
         />
@@ -415,57 +415,20 @@ function ContextBody({ accent }: { accent: string }) {
 
 const SESSION_BASE = plateGeometry(1.4, 1.12, 0.05, 0.06, 0.014);
 const SESSION_DECK = plateGeometry(1.22, 0.94, 0.014, 0.04, 0.006);
-const SESSION_WALL = plateGeometry(0.82, 0.42, 0.05, 0.035, 0.012);
-const SESSION_REAR = plateGeometry(0.98, 0.42, 0.05, 0.04, 0.012);
-const SESSION_COVER = plateGeometry(0.9, 0.44, 0.03, 0.04, 0.012);
 function SessionBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
-  const coverBolts: InstanceItem[] = [
-    { p: [-0.38, 0.058, -0.41], s: 0.6 },
-    { p: [0.38, 0.058, -0.41], s: 0.6 },
-    { p: [-0.38, 0.058, -0.08], s: 0.6 },
-    { p: [0.38, 0.058, -0.08], s: 0.6 },
-  ];
-  const wallBolts: InstanceItem[] = [
-    { p: [0.51, -0.08, -0.34], r: FACE_ROT.right, s: 0.62 },
-    { p: [0.51, -0.08, 0.1], r: FACE_ROT.right, s: 0.62 },
-    { p: [-0.51, -0.08, -0.34], r: FACE_ROT.left, s: 0.62 },
-    { p: [-0.51, -0.08, 0.1], r: FACE_ROT.left, s: 0.62 },
-  ];
+const PRINTER_MATERIALS = {
+  Shell: CREAM,
+  Trim: MAT.gunmetal,
+  Red: new THREE.MeshPhysicalMaterial({ color: "#e0283a", roughness: 0.3, clearcoat: 0.5 }),
+};
 
   return (
     <group>
-      <mesh geometry={SESSION_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
+      <mesh geometry={SESSION_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
       <mesh geometry={SESSION_DECK} position={[0, -0.416, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} />
       <Layer height={0.24}>
-        {/* 卡匣外壳：左右墙 + 后墙 + 顶盖 */}
-        <mesh
-          geometry={SESSION_WALL}
-          position={[-0.47, -0.212, -0.05]}
-          rotation={[0, Math.PI / 2, 0]}
-          material={MAT.brushed}
-          castShadow
-          receiveShadow
-        />
-        <mesh
-          geometry={SESSION_WALL}
-          position={[0.47, -0.212, -0.05]}
-          rotation={[0, Math.PI / 2, 0]}
-          material={MAT.brushed}
-          castShadow
-          receiveShadow
-        />
-        <mesh geometry={SESSION_REAR} position={[0, -0.212, -0.46]} material={MAT.shellCool} castShadow />
-        <mesh
-          geometry={SESSION_COVER}
-          position={[0, 0.028, -0.24]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          material={MAT.shell}
-          castShadow
-          receiveShadow
-        />
-        <BoltSet items={coverBolts} material={MAT.chrome} />
-        <BoltSet items={wallBolts} material={MAT.chrome} />
+        <Model url="/models/printer.glb" materials={PRINTER_MATERIALS} />
       </Layer>
       {/* 卡口导轨 */}
       {[-0.33, 0.33].map((x) => (
@@ -546,8 +509,8 @@ function ToolsBody({ accent }: { accent: string }) {
 
   return (
     <group>
-      <mesh geometry={TOOLS_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
-      <mesh geometry={TOOLS_MAT} position={[0, -0.408, -0.05]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.rubber} receiveShadow />
+      <mesh geometry={TOOLS_BASE} position={[0, -0.461, 0]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
+      <mesh geometry={TOOLS_MAT} position={[0, -0.408, -0.05]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.pcb} receiveShadow />
       <mesh
         geometry={TOOLS_FRAME}
         position={[0, -0.383, -0.05]}
@@ -619,7 +582,7 @@ const VAULT_BODY = plateGeometry(1.06, 0.9, 0.78, 0.06, 0.028);
 const VAULT_SEAM = plateGeometry(1.0, 0.86, 0.02, 0.05, 0.006);
 const VAULT_DOOR = plateGeometry(0.98, 0.84, 0.05, 0.055, 0.02);
 const VAULT_CAP = plateGeometry(0.72, 0.56, 0.02, 0.05, 0.008);
-const PERM_WHEEL = gearGeometry(0.2, 40, 0.016, 0.045, 0, 0.004);
+const PERM_WHEEL = gearGeometry(0.24, 40, 0.016, 0.045, 0, 0.004);
 const PERM_SPOKE = new THREE.BoxGeometry(0.3, 0.042, 0.03);
 const PERM_BOLT_GEO = new THREE.BoxGeometry(0.012, 0.03, 0.004).translate(0, 0.018, 0);
 
@@ -633,7 +596,7 @@ const PERM_DOOR_BOLTS: InstanceItem[] = [
 const PERM_DOOR_TICKS: InstanceItem[] = Array.from({ length: 24 }, (_, i) => {
   const a = (i / 24) * Math.PI * 2;
   return {
-    p: [-0.14 + Math.cos(a) * 0.275, 0.1 + Math.sin(a) * 0.275, 0.418],
+    p: [-0.14 + Math.cos(a) * 0.3, 0.1 + Math.sin(a) * 0.3, 0.418],
     r: [0, 0, a - Math.PI / 2] as Euler3,
   };
 });
@@ -641,7 +604,7 @@ const PERM_DOOR_TICKS: InstanceItem[] = Array.from({ length: 24 }, (_, i) => {
 const PERM_DIAL_TICKS: InstanceItem[] = Array.from({ length: 20 }, (_, i) => {
   const a = (i / 20) * Math.PI * 2;
   return {
-    p: [Math.cos(a) * 0.084, Math.sin(a) * 0.084, 0.075],
+    p: [Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.075],
     r: [0, 0, a - Math.PI / 2] as Euler3,
     s: i % 5 === 0 ? ([1.2, 1.35, 1] as Vec3) : 1,
   };
@@ -670,10 +633,10 @@ function PermissionBody({ accent }: { accent: string }) {
     <group>
       <mesh geometry={PERM_PLINTH} position={[0, -0.4565, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} castShadow receiveShadow />
       <mesh geometry={PERM_DECK} position={[0, -0.393, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
-      {/* 舱体 */}
-      <mesh geometry={VAULT_BODY} position={[0, 0.077, -0.07]} material={MAT.shell} castShadow receiveShadow />
+      {/* 奶白色舱体 */}
+      <mesh geometry={VAULT_BODY} position={[0, 0.077, -0.07]} material={CREAM} castShadow receiveShadow />
       <Layer height={0.43}>
-        <mesh geometry={VAULT_CAP} position={[-0.06, 0.545, -0.07]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow />
+        <mesh geometry={VAULT_CAP} position={[-0.06, 0.545, -0.07]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.ceramic} castShadow />
         <BoltSet
           items={[
             { p: [-0.34, 0.563, -0.26], s: 0.55 },
@@ -695,7 +658,7 @@ function PermissionBody({ accent }: { accent: string }) {
       <Layer height={0.14} front={0.32}>
         <group position={[-0.515, 0, 0.36]} ref={door}>
           <group position={[0.515, 0, -0.36]}>
-            <mesh geometry={VAULT_DOOR} position={[0, 0.077, 0.372]} material={MAT.brushed} castShadow receiveShadow />
+            <mesh geometry={VAULT_DOOR} position={[0, 0.077, 0.372]} material={MAT.ceramic} castShadow receiveShadow />
             <BoltSet items={PERM_DOOR_BOLTS} material={MAT.chrome} />
 
             {/* 铰链 */}
@@ -722,35 +685,35 @@ function PermissionBody({ accent }: { accent: string }) {
             {/* 机械密码转盘 */}
             <group position={[-0.14, 0.1, 0.417]}>
               <mesh position={[0, 0, 0.006]} material={MAT.chrome}>
-                <torusGeometry args={[0.218, 0.02, 12, 56]} />
+                <torusGeometry args={[0.258, 0.022, 12, 56]} />
               </mesh>
               <group ref={dial}>
                 <mesh geometry={PERM_WHEEL} position={[0, 0, 0.03]} material={MAT.gunmetal} castShadow />
                 <mesh position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass} castShadow>
-                  <cylinderGeometry args={[0.125, 0.125, 0.04, 36]} />
+                  <cylinderGeometry args={[0.15, 0.15, 0.04, 36]} />
                 </mesh>
                 <Instanced geometry={PERM_BOLT_GEO} material={MAT.blackMetal} items={PERM_DIAL_TICKS} castShadow={false} />
-                <mesh position={[0, 0.082, 0.076]} material={acc.painted}>
-                  <boxGeometry args={[0.016, 0.042, 0.006]} />
+                <mesh position={[0, 0.098, 0.076]} material={acc.painted}>
+                  <boxGeometry args={[0.018, 0.05, 0.006]} />
                 </mesh>
                 <mesh position={[0, 0, 0.085]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome}>
-                  <cylinderGeometry args={[0.026, 0.03, 0.03, 20]} />
+                  <cylinderGeometry args={[0.03, 0.034, 0.03, 20]} />
                 </mesh>
               </group>
             </group>
 
             {/* 三辐把手 */}
-            <group position={[0.3, 0.06, 0.417]}>
+            <group position={[0.33, 0.06, 0.417]}>
               <group ref={handle}>
                 <mesh position={[0, 0, 0.028]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome} castShadow>
                   <cylinderGeometry args={[0.07, 0.075, 0.05, 28]} />
                 </mesh>
                 <mesh position={[0, 0, 0.03]} material={MAT.chrome}>
-                  <torusGeometry args={[0.2, 0.02, 10, 40]} />
+                  <torusGeometry args={[0.18, 0.02, 10, 40]} />
                 </mesh>
                 {[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((angle) => (
                   <group key={angle} rotation={[0, 0, angle + 0.5]}>
-                    <mesh geometry={PERM_SPOKE} position={[0.115, 0, 0.03]} material={MAT.silver} castShadow />
+                    <mesh geometry={PERM_SPOKE} position={[0.105, 0, 0.03]} material={MAT.silver} castShadow />
                   </group>
                 ))}
               </group>
@@ -779,13 +742,16 @@ function PermissionBody({ accent }: { accent: string }) {
           </group>
         </group>
       </Layer>
-      {/* 许可状态灯 */}
+      {/* 许可状态灯：橙色警示灯 */}
       <group position={[0.36, 0.527, 0.06]}>
-        <mesh position={[0, 0.016, 0]} material={MAT.gunmetal}>
-          <cylinderGeometry args={[0.065, 0.072, 0.032, 24]} />
+        <mesh position={[0, 0.018, 0]} material={MAT.gunmetal}>
+          <cylinderGeometry args={[0.095, 0.104, 0.036, 28]} />
         </mesh>
-        <mesh ref={beacon} position={[0, 0.032, 0]} material={beaconMat}>
-          <sphereGeometry args={[0.052, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <mesh position={[0, 0.036, 0]} material={MAT.chrome}>
+          <torusGeometry args={[0.088, 0.008, 8, 32]} />
+        </mesh>
+        <mesh ref={beacon} position={[0, 0.038, 0]} material={beaconMat}>
+          <sphereGeometry args={[0.084, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
         </mesh>
       </group>
 
@@ -801,7 +767,7 @@ function PermissionBody({ accent }: { accent: string }) {
 /* Orchestration：多个相互连接的微型核心                                  */
 /* ------------------------------------------------------------------ */
 
-const ORBIT_ACCENTS = ["#10a3c4", "#7a5cf0", "#e9a11b", "#14a37a"];
+const ORBIT_ACCENTS = ["#19b8e6", "#f0b429", "#7a5cf0", "#19c98a", "#e0509a", "#f07a4b"];
 const ORBIT_MATS = ORBIT_ACCENTS.map((color) => accentMaterials(color));
 const ORCH_BASE = turnedGeometry(
   [
@@ -853,26 +819,26 @@ const ORCH_CAP = turnedGeometry(
 const ORCH_CANISTER = turnedGeometry(
   [
     [0, 0],
-    [0.1, 0],
-    [0.118, 0.016],
-    [0.118, 0.214],
-    [0.1, 0.23],
-    [0, 0.23],
+    [0.115, 0],
+    [0.136, 0.018],
+    [0.136, 0.322],
+    [0.115, 0.34],
+    [0, 0.34],
   ],
   32,
 );
 const ORCH_CAP_BOTTOM = turnedGeometry(
   [
     [0, 0],
-    [0.1, 0],
-    [0.125, 0.012],
-    [0.125, 0.03],
+    [0.115, 0],
+    [0.145, 0.012],
+    [0.145, 0.03],
     [0, 0.03],
   ],
   32,
 );
 const ORCH_D = -0.348; // 台面上表面
-const ORCH_ATOM_ANGLES = [Math.PI / 4, (Math.PI * 3) / 4, (Math.PI * 5) / 4, (Math.PI * 7) / 4];
+const ORCH_ATOM_ANGLES = Array.from({ length: 6 }, (_, i) => (i * Math.PI) / 3);
 
 function OrchestrationBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
@@ -884,7 +850,7 @@ function OrchestrationBody({ accent }: { accent: string }) {
   const { demo } = useMotion();
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
-    if (rotor.current) rotor.current.rotation.y = THREE.MathUtils.damp(rotor.current.rotation.y, demo ? (demo.stage * Math.PI) / 2 : 0, 4, dt);
+    if (rotor.current) rotor.current.rotation.y = THREE.MathUtils.damp(rotor.current.rotation.y, demo ? (demo.stage * Math.PI) / 3 : 0, 4, dt);
     sats.current.forEach((group, index) => {
       if (!group) return;
       const engaged = demo && (demo.stage === 2 || index === demo.stage);
@@ -894,7 +860,7 @@ function OrchestrationBody({ accent }: { accent: string }) {
   });
 
   const supportPosts = ORCH_ATOM_ANGLES.map((a) => ({
-    p: [Math.cos(a) * 0.56, ORCH_D + 0.105, Math.sin(a) * 0.56] as Vec3,
+    p: [Math.cos(a) * 0.56, -0.02, Math.sin(a) * 0.56] as Vec3,
   }));
 
   return (
@@ -916,10 +882,17 @@ function OrchestrationBody({ accent }: { accent: string }) {
         <Led position={[0, ORCH_D + 0.38, 0.258]} rotation={FACE_ROT.front} color={accent} radius={0.024} />
       </Layer>
       {/* 固定导轨环 + 支柱 */}
-      <mesh position={[0, -0.16, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome}>
-        <torusGeometry args={[0.56, 0.014, 10, 80]} />
-      </mesh>
-      <Instanced geometry={new THREE.CylinderGeometry(0.012, 0.012, 0.19, 12)} material={MAT.silver} items={supportPosts} />
+      {[-0.16, 0.14].map((y) => (
+        <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.chrome} castShadow>
+          <torusGeometry args={[0.56, 0.016, 10, 80]} />
+        </mesh>
+      ))}
+      <Instanced geometry={new THREE.CylinderGeometry(0.013, 0.013, 0.3, 12)} material={MAT.silver} items={supportPosts} />
+      <Instanced
+        geometry={new THREE.CylinderGeometry(0.013, 0.013, 0.3, 12)}
+        material={MAT.silver}
+        items={ORCH_ATOM_ANGLES.map((a) => ({ p: [Math.cos(a + Math.PI / 6) * 0.56, -0.02, Math.sin(a + Math.PI / 6) * 0.56] as Vec3 }))}
+      />
       <Layer height={0.48}>
         {/* 旋转卫星核心组 */}
         <group ref={rotor}>
@@ -947,19 +920,19 @@ function OrchestrationBody({ accent }: { accent: string }) {
                 >
                   <mesh geometry={ORCH_CANISTER} position={[0, -0.155, 0]} material={m.anodized} castShadow />
                   <mesh geometry={ORCH_CAP_BOTTOM} position={[0, -0.185, 0]} material={MAT.silver} castShadow />
-                  <mesh position={[0, 0.078, 0]} material={MAT.silver} castShadow>
-                    <cylinderGeometry args={[0.125, 0.125, 0.03, 32]} />
+                  <mesh position={[0, 0.2, 0]} material={MAT.silver} castShadow>
+                    <cylinderGeometry args={[0.143, 0.143, 0.03, 32]} />
                   </mesh>
-                  <mesh position={[0, 0.108, 0]} material={MAT.chrome}>
-                    <cylinderGeometry args={[0.05, 0.06, 0.03, 24]} />
+                  <mesh position={[0, 0.232, 0]} material={MAT.chrome}>
+                    <cylinderGeometry args={[0.055, 0.066, 0.034, 24]} />
                   </mesh>
-                  <mesh position={[0, -0.035, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.lamp}>
-                    <torusGeometry args={[0.121, 0.011, 10, 40]} />
+                  <mesh position={[0, 0.0, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.lamp}>
+                    <torusGeometry args={[0.139, 0.012, 10, 40]} />
                   </mesh>
-                  <mesh position={[0, 0.13, 0]} material={m.lamp}>
-                    <sphereGeometry args={[0.022, 12, 10]} />
+                  <mesh position={[0, 0.258, 0]} material={m.lamp}>
+                    <sphereGeometry args={[0.024, 12, 10]} />
                   </mesh>
-                  <mesh position={[0, 0.0, 0.12]} material={MAT.brass}>
+                  <mesh position={[0, 0.2, 0.14]} material={MAT.brass}>
                     <boxGeometry args={[0.06, 0.05, 0.02]} />
                   </mesh>
                 </group>
@@ -979,26 +952,26 @@ function OrchestrationBody({ accent }: { accent: string }) {
 
 const HOST_BASE = plateGeometry(1.6, 1.12, 0.06, 0.07, 0.016);
 const HOST_DECK = plateGeometry(1.4, 0.96, 0.014, 0.05, 0.006);
-const HOST_NECK = plateGeometry(1.26, 0.46, 0.14, 0.06, 0.022);
-const HOST_BEZEL = plateGeometry(1.18, 0.74, 0.05, 0.06, 0.022);
 const HOST_KEY = plateGeometry(0.09, 0.076, 0.026, 0.014, 0.007);
-const HOST_GRILLE_BACK = plateGeometry(0.17, 0.36, 0.01, 0.02, 0.004);
-const HOST_K = -0.38; // 面板上表面
 const HOST_KEY_ITEMS: InstanceItem[] = (() => {
   const items: InstanceItem[] = [];
-  const rows = [0.09, 0.18, 0.27, 0.36];
+  const rows = [0.27, 0.35, 0.43, 0.51];
   for (let r = 0; r < rows.length; r += 1) {
     for (let c = 0; c < 10; c += 1) {
       if (r === 0 && c === 0) continue;
       items.push({
-        p: [-0.486 + c * 0.108, HOST_K + 0.021, rows[r]],
+        p: [-0.486 + c * 0.108, -0.28, rows[r]],
         r: [-Math.PI / 2, 0, 0],
       });
     }
   }
   return items;
 })();
-const HOST_GRILLE_PANEL = grilleGeometry(0.15, 0.34, 2, 0.014, 0.02, 0.004);
+
+const HOST_DECK_TOP = -0.305;
+const HOST_SCREEN_Y = -0.39 + 1.02 * 0.56;
+const HOST_SCREEN_Z = 0.205 - 0.055;
+const HOST_SHELL_MATERIALS = { Shell: CREAM, Trim: MAT.gunmetal };
 
 function HostBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
@@ -1013,46 +986,39 @@ function HostBody({ accent }: { accent: string }) {
     if (screenLight.current) screenLight.current.intensity = 0.42 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 1.3) * 0.05;
   });
 
-  const bezelBolts: InstanceItem[] = [
-    { p: [-0.535, 0.315, 0.048], r: FACE_ROT.front, s: 0.55 },
-    { p: [0.535, 0.315, 0.048], r: FACE_ROT.front, s: 0.55 },
-    { p: [-0.535, -0.315, 0.048], r: FACE_ROT.front, s: 0.55 },
-    { p: [0.535, -0.315, 0.048], r: FACE_ROT.front, s: 0.55 },
-  ];
-
   return (
     <group>
-      <mesh geometry={HOST_BASE} position={[0, -0.454, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.shell} castShadow receiveShadow />
+      <mesh geometry={HOST_BASE} position={[0, -0.454, 0]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
       <mesh geometry={HOST_DECK} position={[0, -0.394, 0.02]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} />
       <Layer height={0.26}>
-        {/* 屏幕支座 */}
-        <mesh geometry={HOST_NECK} position={[0, -0.17, -0.37]} material={MAT.shellCool} castShadow receiveShadow />
+        <group position={[0, -0.39, 0]} rotation={[-0.1, 0, 0]}>
+          <group position={[0, 0.39, 0]}>
+            <Model url="/models/host.glb" materials={HOST_SHELL_MATERIALS} />
+          </group>
+        </group>
       </Layer>
       <Layer height={0.62}>
-        {/* 屏幕 */}
-        <group position={[0, 0.2, -0.27]} rotation={[-0.32, 0, 0]}>
-          <mesh geometry={HOST_BEZEL} material={MAT.gunmetal} castShadow receiveShadow />
+        <group position={[0, HOST_SCREEN_Y, HOST_SCREEN_Z]} rotation={[-0.1, 0, 0]}>
           {term ? (
-            <mesh position={[0, 0, 0.049]}>
-              <planeGeometry args={[1.04, 0.6]} />
+            <mesh>
+              <planeGeometry args={[1.06, 0.62]} />
               <meshBasicMaterial map={term} />
             </mesh>
           ) : null}
-          <mesh position={[0, 0, 0.052]} material={overlay} renderOrder={5}>
-            <planeGeometry args={[1.04, 0.6]} />
+          <mesh position={[0, 0, 0.003]} material={overlay} renderOrder={5}>
+            <planeGeometry args={[1.06, 0.62]} />
           </mesh>
-          <mesh ref={cursor} position={[-0.468, -0.277, 0.051]} material={acc.lamp}>
+          <mesh ref={cursor} position={[-0.476, -0.285, 0.002]} material={acc.lamp}>
             <planeGeometry args={[0.02, 0.026]} />
           </mesh>
-          <BoltSet items={bezelBolts} material={MAT.chrome} />
           <pointLight ref={screenLight} position={[0, -0.04, 0.26]} color="#8fc7ff" intensity={0.42} distance={1.3} />
         </group>
       </Layer>
       {/* 键帽阵列 */}
       <Instanced geometry={HOST_KEY} material={MAT.keycap} items={HOST_KEY_ITEMS} />
-      <mesh geometry={HOST_KEY} position={[-0.486, HOST_K + 0.022, 0.09]} rotation={[-Math.PI / 2, 0, 0]} material={acc.painted} castShadow />
+      <mesh geometry={HOST_KEY} position={[-0.486, HOST_DECK_TOP + 0.025, 0.27]} rotation={[-Math.PI / 2, 0, 0]} material={acc.painted} castShadow />
       {/* 黄铜旋钮 */}
-      <group position={[0.612, HOST_K, 0.22]}>
+      <group position={[0.66, HOST_DECK_TOP, 0.56]}>
         <mesh position={[0, 0.01, 0]} material={MAT.gunmetal}>
           <torusGeometry args={[0.062, 0.012, 8, 32]} />
         </mesh>
@@ -1063,30 +1029,23 @@ function HostBody({ accent }: { accent: string }) {
           <cylinderGeometry args={[0.018, 0.022, 0.008, 16]} />
         </mesh>
       </group>
-      {/* 左侧散热格栅 */}
-      <mesh position={[-0.615, HOST_K + 0.008, 0.22]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} castShadow>
-        <primitive object={HOST_GRILLE_PANEL} attach="geometry" />
-      </mesh>
-      <mesh position={[-0.615, HOST_K - 0.002, 0.22]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.recess}>
-        <primitive object={HOST_GRILLE_BACK} attach="geometry" />
-      </mesh>
       {/* 线缆 */}
       <Cable
         points={[
-          [0.36, -0.3, -0.44],
-          [0.52, -0.34, -0.52],
-          [0.68, -0.41, -0.54],
-          [0.78, -0.47, -0.62],
+          [0.5, -0.3, -0.6],
+          [0.62, -0.34, -0.7],
+          [0.72, -0.41, -0.68],
+          [0.8, -0.47, -0.6],
         ]}
         radius={0.028}
       />
-      <mesh position={[0.36, -0.3, -0.44]} rotation={[Math.PI / 2, 0, 0.4]} material={MAT.brass}>
+      <mesh position={[0.5, -0.3, -0.6]} rotation={[Math.PI / 2, 0, 0.4]} material={MAT.brass}>
         <cylinderGeometry args={[0.038, 0.038, 0.06, 16]} />
       </mesh>
       {/* 前面板状态灯 */}
-      <Led position={[0.46, -0.45, 0.558]} rotation={FACE_ROT.front} color="#5ee6a8" radius={0.018} />
-      <Led position={[0.52, -0.45, 0.558]} rotation={FACE_ROT.front} color={accent} radius={0.018} />
-      <NameTag code="H-08" title="Host" accent={accent} w={0.52} position={[0, -0.396, 0.46]} />
+      <Led position={[0.46, -0.35, 0.627]} rotation={FACE_ROT.front} color="#5ee6a8" radius={0.018} />
+      <Led position={[0.52, -0.35, 0.627]} rotation={FACE_ROT.front} color={accent} radius={0.018} />
+      <NameTag code="H-08" title="Host" accent={accent} w={0.52} position={[0, HOST_DECK_TOP + 0.006, 0.57]} />
     </group>
   );
 }

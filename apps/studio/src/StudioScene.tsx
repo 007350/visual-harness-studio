@@ -1,4 +1,4 @@
-import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { ContactShadows, Environment, OrbitControls, Text } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Bloom,
@@ -26,7 +26,9 @@ import {
 import { transfersFor, type Motion } from "./mechanisms.ts";
 import { MotionContext } from "./scene/Motion.tsx";
 import { ModuleBody } from "./scene/bodies.tsx";
-import { MAT, canvasTexture, lampMaterial } from "./scene/materials.ts";
+import { MAT, lampMaterial } from "./scene/materials.ts";
+import { plateGeometry } from "./scene/parts.tsx";
+import { HUB_R, PLATFORM_TOP, Platform, RIM, WELL_R } from "./scene/Platform.tsx";
 
 type SceneProps = {
   visible: ModuleId[];
@@ -40,19 +42,88 @@ type SceneProps = {
 };
 
 const SCENE_SCALE = 1.42;
-const DEFAULT_ZOOM = 56;
-const BACKDROP = "#cbd4de";
+const FOV = 32;
+const HOME_DIR = new THREE.Vector3(7.6, 9.7, 7.6).normalize();
+const HOME_DISTANCE = 26;
+const FLOOR_Y = -1.08;
+const SEAT_Y = -0.54;
+const FRONT = new THREE.Vector3(1, 0, 1).normalize();
+const CODES: Record<ModuleId, string> = {
+  host: "01",
+  context: "02",
+  model: "03",
+  permission: "04",
+  tools: "05",
+  session: "06",
+  orchestration: "07",
+  loop: "∞",
+};
 
-const dockRadius = (id: ModuleId) => (id === "loop" ? 1.25 : 1.04);
-const HOME = new THREE.Vector3(7.6, 9.7, 7.6).multiplyScalar(2.5);
+const wellRadius = (id: ModuleId) => (id === "loop" ? HUB_R : WELL_R) + RIM;
+
+/** Studio cyclorama: bright behind the subject, falling off upward. */
+function Backdrop() {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          low: { value: new THREE.Color("#3b444f") },
+          high: { value: new THREE.Color("#2c3340") },
+        },
+        vertexShader: /* glsl */ `
+          varying float vY;
+          void main() {
+            vY = (modelMatrix * vec4(position, 1.0)).y;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying float vY;
+          uniform vec3 low;
+          uniform vec3 high;
+          void main() {
+            float t = smoothstep(-2.0, 34.0, vY);
+            gl_FragColor = vec4(mix(low, high, t), 1.0);
+            #include <colorspace_fragment>
+          }
+        `,
+      }),
+    [],
+  );
+  return (
+    <mesh material={material} renderOrder={-1}>
+      <sphereGeometry args={[95, 32, 16]} />
+    </mesh>
+  );
+}
+
+/** Floor that is lit under the platform and darkens toward the edges. */
+function floorTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+  gradient.addColorStop(0, "#c2c8d0");
+  gradient.addColorStop(0.08, "#a0a9b6");
+  gradient.addColorStop(0.2, "#727d8d");
+  gradient.addColorStop(0.45, "#505a6a");
+  gradient.addColorStop(1, "#3b444f");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 512, 512);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
 
 export function StudioScene(props: SceneProps) {
   const visibleModules = MODULES.filter((module) =>
     props.visible.includes(module.id),
   );
-  const floorTexture = useFloorTexture();
 
   const layer = useRef<HTMLDivElement>(null);
+  const floorGradient = useMemo(() => floorTexture(), []);
   const { events, running, separated, demo } = props.motion;
   const transfers = transfersFor(events.at(-1), running);
   const isActive = (id: ModuleId) =>
@@ -60,37 +131,35 @@ export function StudioScene(props: SceneProps) {
   return (
     <>
       <Canvas
-        orthographic
         shadows
         dpr={[1, 1.5]}
         camera={{
-          position: HOME.toArray(),
-          zoom: DEFAULT_ZOOM,
-          near: 0.1,
-          far: 90,
+          position: HOME_DIR.clone().multiplyScalar(HOME_DISTANCE).toArray(),
+          fov: FOV,
+          near: 0.5,
+          far: 140,
         }}
         gl={{
-          antialias: false,
+          antialias: true,
           toneMapping: THREE.NoToneMapping,
           powerPreference: "high-performance",
         }}
         onPointerMissed={() => props.onSelect(null)}
         style={{ width: "100%", height: "100%" }}
       >
-        <color attach="background" args={[BACKDROP]} />
-        <fog attach="fog" args={[BACKDROP, 49, 72]} />
-        <ambientLight intensity={0.32} />
-        <hemisphereLight args={["#ffffff", "#9aa6b6", 0.52]} />
+        <Backdrop />
+        <ambientLight intensity={0.1} />
+        <hemisphereLight args={["#ffffff", "#aeb7c2", 0.22]} />
         <directionalLight
           castShadow
-          position={[-3.8, 11, 4]}
-          intensity={2.35}
+          position={[-6, 13.5, 6.5]}
+          intensity={2.6}
           color="#fff8ee"
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
           shadow-bias={-0.00025}
           shadow-normalBias={0.015}
-          shadow-radius={3}
+          shadow-radius={2}
           shadow-camera-near={1}
           shadow-camera-far={60}
           shadow-camera-left={-10}
@@ -98,85 +167,33 @@ export function StudioScene(props: SceneProps) {
           shadow-camera-top={10}
           shadow-camera-bottom={-10}
         />
-        <directionalLight
-          position={[-6.4, 4.6, -5.2]}
-          intensity={0.95}
-          color="#cfe0ff"
+        <directionalLight position={[6, 5, -4]} intensity={0.55} color="#dfe9ff" />
+        <Environment
+          files="/hdr/studio_small_09_4k.hdr"
+          resolution={256}
+          environmentIntensity={0.75}
         />
-        <directionalLight
-          position={[-2.4, 2.4, 6.4]}
-          intensity={0.3}
-          color="#edf3ff"
+        <ContactShadows
+          position={[0, FLOOR_Y + 0.002, 0]}
+          scale={22}
+          blur={2.2}
+          far={2.5}
+          opacity={0.55}
+          frames={1}
+          resolution={1024}
+          color="#3a4250"
         />
-        <directionalLight
-          position={[4.8, 1.6, -4.6]}
-          intensity={0.2}
-          color="#dbe8ff"
-        />
-        <Environment resolution={256} environmentIntensity={0.78}>
-          <Lightformer
-            form="rect"
-            intensity={4.6}
-            position={[0, 7.8, 1.4]}
-            scale={[14, 0.65, 1]}
-            color="#fffaf2"
-          />
-          <Lightformer
-            form="rect"
-            intensity={3.8}
-            position={[7.2, 3.4, 1.2]}
-            scale={[0.55, 8, 1]}
-            rotation={[0, -Math.PI / 2, 0]}
-            color="#eef4ff"
-          />
-          <Lightformer
-            form="rect"
-            intensity={2.2}
-            position={[-7.2, 2.8, -2.2]}
-            scale={[0.55, 7, 1]}
-            rotation={[0, Math.PI / 2, 0]}
-            color="#ffffff"
-          />
-          <Lightformer
-            form="rect"
-            intensity={1.3}
-            position={[0, 1.4, 7.4]}
-            scale={[9, 0.4, 1]}
-            color="#eaf2ff"
-          />
-          <Lightformer
-            form="ring"
-            intensity={1.8}
-            position={[0, 6.2, -3.2]}
-            scale={3.6}
-            color="#ffffff"
-          />
-          <Lightformer
-            form="rect"
-            intensity={0.6}
-            position={[0, -2.2, 3]}
-            scale={[8, 3, 1]}
-            color="#aebdd2"
-          />
-        </Environment>
 
         <group scale={SCENE_SCALE}>
-          {/* 精密加工台面 */}
-          <mesh
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, -0.69, 0]}
-            receiveShadow
-          >
-            <planeGeometry args={[96, 96]} />
-            <meshStandardMaterial
-              map={floorTexture ?? undefined}
-              color="#ffffff"
-              roughness={0.86}
-              metalness={0.02}
-              envMapIntensity={0.72}
-            />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]}>
+            <planeGeometry args={[70, 70]} />
+            <meshBasicMaterial map={floorGradient} toneMapped={false} />
           </mesh>
-          <FloorDecor />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y + 0.001, 0]} receiveShadow>
+            <planeGeometry args={[70, 70]} />
+            <shadowMaterial opacity={0.34} />
+          </mesh>
+          <Platform />
           {PIPE_LINKS.filter(
             ([from, to]) =>
               props.visible.includes(from) && props.visible.includes(to),
@@ -215,18 +232,18 @@ export function StudioScene(props: SceneProps) {
           <N8AO
             aoRadius={0.46}
             distanceFalloff={0.9}
-            intensity={1.15}
+            intensity={1.1}
             quality="medium"
             halfRes
           />
           <Bloom
             mipmapBlur
-            luminanceThreshold={1.15}
-            luminanceSmoothing={0.2}
-            intensity={0.25}
-            radius={0.6}
+            luminanceThreshold={0.92}
+            luminanceSmoothing={0.22}
+            intensity={0.6}
+            radius={0.72}
           />
-          <Vignette offset={0.3} darkness={0.18} />
+          <Vignette offset={0.26} darkness={0.3} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
         <CameraRig
@@ -239,10 +256,10 @@ export function StudioScene(props: SceneProps) {
           enableDamping
           dampingFactor={0.08}
           enablePan
-          minZoom={8}
-          maxZoom={300}
+          minDistance={5}
+          maxDistance={60}
           minPolarAngle={0.25}
-          maxPolarAngle={1.24}
+          maxPolarAngle={1.3}
         />
         <LabelLayout layer={layer} />
       </Canvas>
@@ -275,185 +292,21 @@ export function StudioScene(props: SceneProps) {
   );
 }
 
-function useFloorTexture() {
-  return useMemo(
-    () =>
-      canvasTexture("floor-studio-gradient", 512, 512, (ctx, w, h) => {
-        const g = ctx.createRadialGradient(
-          w / 2,
-          h / 2,
-          w * 0.008,
-          w / 2,
-          h / 2,
-          w * 0.5,
-        );
-        g.addColorStop(0, "#ffffff");
-        g.addColorStop(0.045, "#f5faff");
-        g.addColorStop(0.1, "#e2efff");
-        g.addColorStop(0.17, "#d3e3f6");
-        g.addColorStop(0.27, "#cdd6e1");
-        g.addColorStop(0.42, "#b6c1d0");
-        g.addColorStop(0.7, "#a7b3c3");
-        g.addColorStop(1, "#9daabb");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      }),
-    [],
-  );
-}
-
-function FloorDecor() {
-  const ticks = useMemo(
-    () => Array.from({ length: 72 }, (_, i) => (i * Math.PI * 2) / 72),
-    [],
-  );
-  return (
-    <group position={[0, -0.686, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <mesh>
-        <ringGeometry args={[2.62, 2.65, 128]} />
-        <meshBasicMaterial
-          color="#5f6d80"
-          transparent
-          opacity={0.18}
-          depthWrite={false}
-        />
-      </mesh>
-      <mesh>
-        <ringGeometry args={[2.72, 2.73, 128]} />
-        <meshBasicMaterial
-          color="#ffffff"
-          transparent
-          opacity={0.7}
-          depthWrite={false}
-        />
-      </mesh>
-      <mesh>
-        <ringGeometry args={[5.24, 5.27, 160]} />
-        <meshBasicMaterial
-          color="#5f6d80"
-          transparent
-          opacity={0.16}
-          depthWrite={false}
-        />
-      </mesh>
-      <mesh>
-        <ringGeometry args={[6.12, 6.14, 160]} />
-        <meshBasicMaterial
-          color="#5f6d80"
-          transparent
-          opacity={0.22}
-          depthWrite={false}
-        />
-      </mesh>
-      {ticks.map((angle, index) => (
-        <mesh
-          key={angle}
-          position={[Math.cos(angle) * 5.62, Math.sin(angle) * 5.62, 0]}
-          rotation={[0, 0, angle]}
-        >
-          <planeGeometry
-            args={[
-              index % 6 === 0 ? 0.26 : 0.14,
-              index % 6 === 0 ? 0.04 : 0.022,
-            ]}
-          />
-          <meshBasicMaterial
-            color="#5f6d80"
-            transparent
-            opacity={0.32}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-      {[0, Math.PI / 2].map((angle) => (
-        <mesh key={angle} rotation={[0, 0, angle]}>
-          <planeGeometry args={[13.2, 0.016]} />
-          <meshBasicMaterial
-            color="#5f6d80"
-            transparent
-            opacity={0.16}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-      <mesh>
-        <ringGeometry args={[1.42, 1.445, 128]} />
-        <meshBasicMaterial
-          color="#ffffff"
-          transparent
-          opacity={0.65}
-          depthWrite={false}
-        />
-      </mesh>
-    </group>
-  );
-}
-
-// A fixed chassis carries the cable socket while each instrument lifts independently.
-function Dock({ id, accent }: { id: ModuleId; accent: string }) {
-  const r = dockRadius(id);
-  const shadow = useMemo(
-    () =>
-      canvasTexture("dock-ao", 256, 256, (ctx) => {
-        const gradient = ctx.createRadialGradient(128, 128, 65, 128, 128, 128);
-        gradient.addColorStop(0, "#192a46aa");
-        gradient.addColorStop(0.38, "#192a463c");
-        gradient.addColorStop(1, "#192a4600");
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, 256, 256);
-      }),
-    [],
-  );
-  return (
-    <group>
-      <mesh position={[0.03, -0.682, -0.04]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[3.1 * r, 3.1 * r]} />
-        <meshBasicMaterial transparent map={shadow} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, -0.625, 0]} material={MAT.gunmetal} castShadow>
-        <cylinderGeometry args={[r * 0.99, r * 0.96, 0.104, 96]} />
-      </mesh>
-      <mesh
-        position={[0, -0.54, 0]}
-        material={MAT.ceramic}
-        castShadow
-        receiveShadow
-      >
-        <cylinderGeometry args={[r * 0.978, r, 0.074, 96]} />
-      </mesh>
-      <mesh position={[0, -0.581, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[r * 0.991, 0.015, 8, 96]} />
-        <meshBasicMaterial color={accent} />
-      </mesh>
-      <mesh
-        position={[0, -0.508, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        material={MAT.silver}
-      >
-        <torusGeometry args={[r * 0.95, 0.012, 8, 96]} />
-      </mesh>
-    </group>
-  );
-}
-
-function pipeBasePoints(from: ModuleId, to: ModuleId, lift = 0) {
+function pipeEnds(from: ModuleId, to: ModuleId) {
   const start = MODULES.find((module) => module.id === from);
   const end = MODULES.find((module) => module.id === to);
   if (!start || !end) return null;
   const a = new THREE.Vector3(...start.position);
   const b = new THREE.Vector3(...end.position);
   const dir = b.clone().sub(a).setY(0).normalize();
-  const p0 = a
-    .clone()
-    .add(dir.clone().multiplyScalar(dockRadius(from) - 0.035));
-  const p1 = b.clone().sub(dir.clone().multiplyScalar(dockRadius(to) - 0.035));
-  p0.y = -0.57 + lift;
-  p1.y = -0.57 + lift;
+  const p0 = a.clone().add(dir.clone().multiplyScalar(wellRadius(from) + 0.1));
+  const p1 = b.clone().sub(dir.clone().multiplyScalar(wellRadius(to) + 0.12));
+  const y = PLATFORM_TOP + 0.085;
+  p0.y = y;
+  p1.y = y;
   const mid = p0.clone().lerp(p1, 0.5);
-  mid.x -= dir.z * 0.155;
-  mid.z += dir.x * 0.155;
-  mid.y = -0.49 + lift;
-  return { p0, mid, p1 };
+  mid.y = y + 0.07;
+  return { p0, mid, p1, dir };
 }
 
 function Pipe({
@@ -470,24 +323,18 @@ function Pipe({
   const accent =
     MODULES.find((module) => module.id === from)?.accent ?? "#2f7fe0";
   const lamp = useMemo(() => lampMaterial(accent, 1.6, 0.28), [accent]);
-  const { conduit, stripe, curve, collars } = useMemo(() => {
-    const base = pipeBasePoints(from, to);
-    const upper = pipeBasePoints(from, to, 0.056);
-    if (!base || !upper)
-      return { conduit: null, stripe: null, curve: null, collars: [] };
-    const main = new THREE.QuadraticBezierCurve3(base.p0, base.mid, base.p1);
-    const line = new THREE.QuadraticBezierCurve3(upper.p0, upper.mid, upper.p1);
-    const up = new THREE.Vector3(0, 1, 0);
-    const collars = [0.06, 0.94].map((t) => {
-      const p = main.getPointAt(t);
-      const tangent = main.getTangentAt(t);
-      const quaternion = new THREE.Quaternion().setFromUnitVectors(up, tangent);
-      return { p: p.toArray() as [number, number, number], quaternion };
-    });
+  const { conduit, core, curve, collars } = useMemo(() => {
+    const ends = pipeEnds(from, to);
+    if (!ends) return { conduit: null, core: null, curve: null, collars: [] };
+    const curve = new THREE.QuadraticBezierCurve3(ends.p0, ends.mid, ends.p1);
+    const collars = [ends.p0, ends.p1].map((p) => ({
+      p: p.toArray() as [number, number, number],
+      yaw: Math.atan2(ends.dir.x, ends.dir.z),
+    }));
     return {
-      conduit: new THREE.TubeGeometry(main, 44, 0.052, 16, false),
-      stripe: new THREE.TubeGeometry(line, 44, 0.015, 8, false),
-      curve: main,
+      conduit: new THREE.TubeGeometry(curve, 40, 0.094, 18, false),
+      core: new THREE.TubeGeometry(curve, 40, 0.042, 10, false),
+      curve,
       collars,
     };
   }, [from, to]);
@@ -506,41 +353,89 @@ function Pipe({
       direction === 1 ? progress.current : 1 - progress.current,
       bead.current.position,
     );
-    bead.current.position.y += 0.055;
     bead.current.scale.setScalar(Math.sin(Math.PI * progress.current) ** 0.35);
   });
 
-  if (!conduit || !stripe) return null;
+  if (!conduit || !core) return null;
   return (
     <group>
-      <mesh
-        geometry={conduit}
-        material={MAT.conduit}
-        castShadow
-        receiveShadow
-      />
-      <mesh geometry={stripe}>
-        <meshBasicMaterial color={accent} />
+      <mesh geometry={conduit} castShadow>
+        <meshPhysicalMaterial
+          color="#8fdcff"
+          roughness={0.1}
+          metalness={0}
+          transparent
+          opacity={0.6}
+          emissive="#2cc8ff"
+          emissiveIntensity={1.9}
+          envMapIntensity={1.2}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh geometry={core}>
+        <meshBasicMaterial color={[0.3, 2.2, 3.8]} toneMapped={false} />
       </mesh>
       {collars.map((collar, index) => (
-        <group key={index} position={collar.p} quaternion={collar.quaternion}>
-          <mesh material={MAT.gunmetal} castShadow>
-            <cylinderGeometry args={[0.091, 0.091, 0.214, 18]} />
+        <group key={index} position={collar.p} rotation={[0, collar.yaw, 0]}>
+          <mesh position={[0, -0.045, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.silver} castShadow receiveShadow>
+            <cylinderGeometry args={[0.18, 0.2, 0.03, 32]} />
           </mesh>
-          {[-0.076, 0.076].map((y) => (
-            <mesh key={y} position={[0, y, 0]} material={MAT.brushed}>
-              <cylinderGeometry args={[0.096, 0.096, 0.046, 24]} />
-            </mesh>
-          ))}
-          <mesh material={lamp}>
-            <cylinderGeometry args={[0.093, 0.093, 0.026, 24]} />
+          <mesh position={[0, 0, index ? -0.02 : 0.02]} rotation={[Math.PI / 2, 0, 0]} material={MAT.gunmetal} castShadow>
+            <cylinderGeometry args={[0.126, 0.126, 0.2, 24]} />
+          </mesh>
+          <mesh position={[0, 0, index ? -0.02 : 0.02]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass}>
+            <cylinderGeometry args={[0.136, 0.136, 0.05, 24]} />
+          </mesh>
+          <mesh position={[0, 0.108, 0]} material={lamp}>
+            <cylinderGeometry args={[0.038, 0.038, 0.014, 16]} />
           </mesh>
         </group>
       ))}
       <mesh visible={!!direction} ref={bead} scale={0}>
-        <sphereGeometry args={[0.078, 18, 14]} />
-        <meshBasicMaterial color={[1.1, 2, 3.5]} />
+        <sphereGeometry args={[0.11, 18, 14]} />
+        <meshBasicMaterial color={[1.1, 2.2, 3.6]} toneMapped={false} />
       </mesh>
+    </group>
+  );
+}
+
+const CODE_PLATE = plateGeometry(0.44, 0.19, 0.024, 0.04, 0.006);
+const CODE_CHIP = plateGeometry(0.15, 0.15, 0.012, 0.028, 0.004);
+
+function CodePlate({ id, accent }: { id: ModuleId; accent: string }) {
+  const module = MODULES.find((item) => item.id === id);
+  if (!module || id === "loop") return null;
+  const position = FRONT.clone().multiplyScalar(wellRadius(id) + 0.02);
+  position.y = PLATFORM_TOP + 0.026;
+  return (
+    <group position={position.toArray()} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+      <mesh geometry={CODE_PLATE} material={MAT.silver} castShadow receiveShadow />
+      <mesh geometry={CODE_CHIP} material={MAT.recess} position={[-0.13, 0, 0.016]} />
+      <mesh position={[-0.13, 0, 0.022]}>
+        <planeGeometry args={[0.13, 0.13]} />
+        <meshBasicMaterial color={accent} />
+      </mesh>
+      <Text
+        position={[-0.13, 0, 0.026]}
+        fontSize={0.095}
+        font="/fonts/Arial-Bold.ttf"
+        color="#ffffff"
+        anchorX="center"
+        anchorY="middle"
+      >
+        {CODES[id]}
+      </Text>
+      <Text
+        position={[0.09, 0, 0.016]}
+        fontSize={0.062}
+        font="/fonts/Arial-Bold.ttf"
+        color="#2a3038"
+        anchorX="center"
+        anchorY="middle"
+        letterSpacing={0.04}
+      >
+        {module.title.toUpperCase()}
+      </Text>
     </group>
   );
 }
@@ -564,9 +459,9 @@ function HarnessModule({
 }) {
   const group = useRef<THREE.Group>(null);
   const focus = useRef<THREE.Mesh>(null);
-  const radius = dockRadius(module.id);
+  const radius = wellRadius(module.id);
   const isLoop = module.id === "loop";
-  const lift = hovered || selected || active ? 0.035 : 0;
+  const lift = SEAT_Y + 0.5 + (hovered || selected || active ? 0.035 : 0);
   const focusMat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
@@ -602,16 +497,16 @@ function HarnessModule({
     <group position={module.position}>
       <mesh
         ref={focus}
-        position={[0, -0.675, 0]}
+        position={[0, PLATFORM_TOP + 0.012, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         material={focusMat}
       >
-        <ringGeometry args={[radius + 0.02, radius + 0.05, 110, 1]} />
+        <ringGeometry args={[radius + 0.015, radius + 0.045, 110, 1]} />
       </mesh>
-      <Dock id={module.id} accent={module.accent} />
+      <CodePlate id={module.id} accent={module.accent} />
       <group
         ref={group}
-        onPointerOver={(event) => {
+        position={[0, SEAT_Y + 0.5, 0]}        onPointerOver={(event) => {
           event.stopPropagation();
           onHover(module.id);
           document.body.style.cursor = "pointer";
@@ -641,22 +536,25 @@ function HarnessModule({
 // Use one DOM layer so all labels share the same camera and collision pass.
 function LabelLayout({ layer }: { layer: RefObject<HTMLDivElement | null> }) {
   const point = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ camera, size }) => {
-    if (!layer.current || !(camera instanceof THREE.OrthographicCamera)) return;
+  const { size } = useThree();
+  useFrame(({ camera }) => {
+    if (!layer.current || !(camera instanceof THREE.PerspectiveCamera)) return;
     camera.updateMatrixWorld();
     const elevation = -camera.getWorldDirection(point).y;
-    const scale = SCENE_SCALE * camera.zoom;
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
     const used: { x: number; y: number; half: number }[] = [];
     for (const node of Array.from(layer.current.children)) {
       const el = node as HTMLButtonElement;
       const module = MODULES.find((m) => m.id === el.dataset.module);
       if (!module) continue;
-      const r = dockRadius(module.id);
+      const r = wellRadius(module.id);
       point
         .set(...module.position)
-        .setY(-0.63)
-        .multiplyScalar(SCENE_SCALE)
-        .project(camera);
+        .setY(PLATFORM_TOP)
+        .multiplyScalar(SCENE_SCALE);
+      const distance = camera.position.distanceTo(point);
+      const scale = size.height / (2 * distance * tan);
+      point.project(camera);
       const x = ((point.x + 1) * size.width) / 2;
       const baseY = ((1 - point.y) * size.height) / 2;
       // On portrait screens keep the back row captions outside the ring.
@@ -710,28 +608,25 @@ function CameraRig({
         ? new THREE.Vector3(...module.position)
             .setY(separated ? 0.41 : 0)
             .multiplyScalar(SCENE_SCALE)
-        : new THREE.Vector3(0, -0.22, 0),
+        : new THREE.Vector3(0, -0.15, 0),
     [module, separated],
   );
-  const fit =
-    Math.min((size.width - 24) / 10.5, (size.height - 140) / 7.55) /
-    SCENE_SCALE;
-  const zoom = Math.max(
-    10,
-    module
-      ? Math.min(
-          230,
-          fit * (separated ? 1.86 : module.id === "loop" ? 2.12 : 2.48),
-        )
-      : fit,
+  const tan = Math.tan((FOV * Math.PI) / 360);
+  const aspect = size.width / size.height;
+  const homeDistance = Math.max(
+    12.8 / (2 * tan),
+    17.2 / (2 * tan * aspect),
   );
+  const distance = module
+    ? homeDistance * (separated ? 0.42 : module.id === "loop" ? 0.4 : 0.34)
+    : homeDistance;
 
   useEffect(() => {
     home.current = true;
   }, [reset]);
   useEffect(() => {
     animating.current = true;
-  }, [zoom, selected, reset, separated]);
+  }, [distance, selected, reset, separated]);
   useEffect(() => {
     if (!controls) return;
     const cancel = () => {
@@ -746,21 +641,23 @@ function CameraRig({
     if (
       !controls ||
       !animating.current ||
-      !(camera instanceof THREE.OrthographicCamera)
+      !(camera instanceof THREE.PerspectiveCamera)
     )
       return;
     const f = 1 - Math.exp(-5 * delta);
     offset.subVectors(camera.position, controls.target);
-    if (home.current) offset.lerp(HOME, f);
+    if (home.current) {
+      offset.copy(HOME_DIR).multiplyScalar(offset.length());
+    }
+    const length = THREE.MathUtils.damp(offset.length(), distance, 5, delta);
+    offset.setLength(length);
     controls.target.lerp(target, f);
     camera.position.copy(controls.target).add(offset);
-    camera.zoom = THREE.MathUtils.lerp(camera.zoom, zoom, f);
-    camera.updateProjectionMatrix();
     controls.update();
     if (
-      Math.abs(camera.zoom - zoom) < 0.08 &&
+      Math.abs(length - distance) < 0.05 &&
       controls.target.distanceTo(target) < 0.005 &&
-      (!home.current || offset.distanceTo(HOME) < 0.01)
+      (!home.current || offset.clone().normalize().distanceTo(HOME_DIR) < 0.01)
     ) {
       animating.current = false;
       home.current = false;

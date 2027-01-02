@@ -52,3 +52,22 @@ npx tsc -p apps/studio
 node --experimental-strip-types --test apps/studio/tests/*.mjs
 npx vite build --config apps/studio/vite.config.ts
 ```
+
+### 建模与截图
+
+圆盘底座、Host 外壳和 Session 打印机外壳由 Blender 脚本生成，导出到 `apps/studio/public/models/`。修改脚本后在仓库根目录重新生成：
+
+```sh
+blender --background --python apps/studio/blender/build_platform.py -- apps/studio/public/models/platform.glb
+blender --background --python apps/studio/blender/build_host.py -- apps/studio/public/models/host.glb
+blender --background --python apps/studio/blender/build_printer.py -- apps/studio/public/models/printer.glb
+```
+
+环境光来自 `apps/studio/public/hdr/` 下的 Poly Haven 影棚 HDR（不进仓库，需自行下载 `studio_small_09_4k.hdr`）。
+
+用 Playwright 截图检查画面，可选缩放到某个模块、拆解或运行一次任务；`--hide` 可按对象名或材质色临时隐藏某些部件，用来排查画面问题：
+
+```sh
+node apps/studio/scripts/shot.mjs apps/studio/shots/studio.png --click host --explode --run
+node apps/studio/scripts/shot.mjs apps/studio/shots/check.png --hide=Grooves,color:e2e6ea
+```
