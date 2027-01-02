@@ -1,17 +1,24 @@
+import { authorizeTool } from "./permission.ts";
 import { checkAddSource } from "./add-check.ts";
-import { runLoop, type LoopRuntime } from "./loop.ts";
+import { runLoop, type LoopEngine, type LoopRuntime } from "./loop.ts";
 import { BUGGY_FILE, mockModel, type ModelStep } from "./model.ts";
-import { lastToolResult, SessionLog, type SessionEvent } from "./session.ts";
+import { lastToolResult, SessionLog, type Session, type SessionEvent } from "./session.ts";
 
 export const orchestrationPolicies = ["none", "plan-then-act"] as const;
 export type OrchestrationPolicy = (typeof orchestrationPolicies)[number];
 export type PhaseId = "plan" | "inspect" | "execute" | "verify" | "summary";
 export type Phase = { id: PhaseId; detail: string; events?: readonly SessionEvent[] };
 
+export type OrchestrationRuntime = Omit<LoopRuntime, "askModel" | "handoff"> & {
+  askModel?: LoopRuntime["askModel"];
+  loop?: LoopEngine;
+  createSession?: () => Session;
+};
+
 export async function runPlanThenAct(
-  session: SessionLog,
+  session: Session,
   task: string,
-  runtime: Omit<LoopRuntime, "askModel" | "handoff">,
+  runtime: OrchestrationRuntime,
   onPhase?: (phase: Phase) => void,
 ) {
   const review = runtime.skill?.name === "review-add";
@@ -19,10 +26,10 @@ export async function runPlanThenAct(
   if (runtime.pauseMs) await new Promise((resolve) => setTimeout(resolve, runtime.pauseMs));
 
   const inspection = await readOnlyPhase("inspect", "派发只读子任务，检查 add.js。", "检查结果已交给主循环。", runtime, onPhase);
-  const answer = await runLoop(session, task, {
+  const answer = await (runtime.loop ?? runLoop)(session, task, {
     ...runtime,
     handoff: inspection,
-    askModel: mockModel,
+    askModel: runtime.askModel ?? mockModel,
     onUpdate(events, status) {
       onPhase?.({ id: "execute", detail: "主循环使用检查结果处理任务。", events });
       runtime.onUpdate?.(events, status);
@@ -43,16 +50,21 @@ async function readOnlyPhase(
   id: "inspect" | "verify",
   task: string,
   done: string,
-  runtime: Omit<LoopRuntime, "askModel" | "handoff">,
+  runtime: OrchestrationRuntime,
   onPhase?: (phase: Phase) => void,
 ) {
-  const session = new SessionLog();
-  await runLoop(session, task, {
+  const session = runtime.createSession?.() ?? new SessionLog();
+  await (runtime.loop ?? runLoop)(session, task, {
     ...runtime,
     skill: undefined,
-    permissionPolicy: "read-only",
+    async authorize(call, ask, trusted) {
+      const denial = await authorizeTool(call, "read-only", undefined, trusted);
+      if (denial) return denial;
+      return runtime.authorize?.(call, ask, trusted);
+    },
     onUpdate(events, status) {
-      onPhase?.({ id, detail: status === "stopped" ? done : task, events });
+      const detail = status === "running" ? task : events.at(-1)?.type === "final" ? done : "只读阶段提前停止。";
+      onPhase?.({ id, detail, events });
     },
     askModel(events): ModelStep {
       const read = lastToolResult(events, "read_file");

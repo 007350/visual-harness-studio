@@ -13,12 +13,8 @@ import {
   Tags,
   Play,
   Cpu,
-  Infinity as LoopIcon,
-  Wrench,
   Layers,
   ShieldCheck,
-  Workflow,
-  Terminal,
   ScrollText,
   Activity,
   Box,
@@ -26,28 +22,23 @@ import {
   X,
   Mouse,
 } from "lucide-react";
+import { BudgetExceeded } from "../../../src/budget-loop.ts";
 import type { LoopActivity } from "../../../src/loop.ts";
-import type { ContextPolicy } from "../../../src/context.ts";
-import { runAgent, type HostBindings } from "../../../src/run-agent.ts";
+import { selectModule } from "../../../src/agent-config.ts";
+import { CurrentEngines, ModuleFields } from "./ModuleFields.tsx";
+import { buildAgent, type HostBindings } from "../../../src/run-agent.ts";
 import { AgentManager } from "./AgentManager.tsx";
 import { useAgentLibrary } from "./agent-library.ts";
-import type { OrchestrationPolicy, Phase, PhaseId } from "../../../src/orchestration.ts";
-import type { PermissionPolicy, ToolCall } from "../../../src/permission.ts";
-import { SessionLog, type SessionEvent } from "../../../src/session.ts";
-import { ENGINE_ROWS, MODULES, PRESETS, type ModuleId } from "./modules.ts";
+import type { Phase, PhaseId } from "../../../src/orchestration.ts";
+import type { ToolCall } from "../../../src/permission.ts";
+import type { SessionEvent } from "../../../src/session.ts";
+import { MODULES, PRESETS, type ModuleId } from "./modules.ts";
 import { ExtensionControls, useStudioExtensions } from "./Extensions.tsx";
 import { lessons, notes, type Demo } from "./mechanisms.ts";
 import { StudioScene } from "./StudioScene.tsx";
 import { ContextTrace, OrchestrationTrace, type TracedTurn } from "./RunTrace.tsx";
 
-type RunState = "idle" | "running" | "stopped" | "error";
-
-const icons = {
-  "react-loop": LoopIcon,
-  "mock-model": Cpu,
-  "typed-tools": Wrench,
-  "studio-host": Terminal,
-};
+type RunState = "idle" | "running" | "stopped" | "budget" | "error";
 
 export function App() {
   const [labels, setLabels] = useState(true);
@@ -103,9 +94,8 @@ export function App() {
   const [managerOpen, setManagerOpen] = useState(false);
   const library = useAgentLibrary();
   const { agent, setAgent } = library;
-  const { context: contextPolicy, permission: permissionPolicy, orchestration: orchestrationPolicy } = agent.modules;
   const presetId = agent.view === "minimal" ? "minimal"
-    : orchestrationPolicy === "plan-then-act" ? "plan-then-act" : "default";
+    : agent.modules.orchestration === "plan-then-act" ? "plan-then-act" : "default";
   const [selected, setSelected] = useState<ModuleId | null>(null);
   const [hovered, setHovered] = useState<ModuleId | null>(null);
   const dock = useStudioExtensions(agent.extensions, extensions => setAgent({ ...agent, extensions }));
@@ -173,7 +163,6 @@ export function App() {
 
   async function startRun() {
     if (running || !extensionsReady) return;
-    const session = new SessionLog();
     dock.workspace.reset();
     setDemo(null);
     setRunning(true);
@@ -213,7 +202,7 @@ export function App() {
     };
     try {
       const goal = task.trim() || "修好失败的 add() 测试";
-      const answer = await runAgent(agent, session, goal, runtime, (next) => {
+      const answer = await buildAgent(agent, runtime).run(goal, (next) => {
         if (next.id !== activePhase) setRunActivity(null);
         activePhase = next.id;
         setPhases((previous) => [
@@ -225,8 +214,8 @@ export function App() {
       setRunStatus(`Loop 已停止。最终回答：${answer}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      setRunState("error");
-      setRunStatus(`运行失败：${message}`);
+      setRunState(error instanceof BudgetExceeded ? "budget" : "error");
+      setRunStatus(error instanceof BudgetExceeded ? message : `运行失败：${message}`);
     } finally {
       setRunning(false);
       setApproval(null);
@@ -236,14 +225,6 @@ export function App() {
   function decidePermission(allowed: boolean) {
     approval?.decide(allowed);
     setApproval(null);
-  }
-
-  function changeOrchestration(policy: OrchestrationPolicy) {
-    setAgent({
-      ...agent,
-      view: policy === "plan-then-act" ? "full" : agent.view,
-      modules: { ...agent.modules, orchestration: policy },
-    });
   }
 
   function closeManager(changed: boolean) {
@@ -329,9 +310,8 @@ export function App() {
                   onClick={() => {
                     if (window.innerWidth <= 850) setLeftOpen(false);
                     setAgent({
-                      ...agent,
+                      ...selectModule(agent, "orchestration", item.id === "plan-then-act" ? "plan-then-act" : "none"),
                       view: item.id === "minimal" ? "minimal" : "full",
-                      modules: { ...agent.modules, orchestration: item.id === "plan-then-act" ? "plan-then-act" : "none" },
                     });
                     home();
                   }}
@@ -346,47 +326,10 @@ export function App() {
                 <Cpu size={16} /> 引擎
               </h3>
               <div className="run-policies">
-                <label>
-                  <Layers size={15} /> Context
-                  <select data-testid="context-policy" disabled={running} value={contextPolicy}
-                    onChange={(event) => setAgent({ ...agent, modules: { ...agent.modules, context: event.target.value as ContextPolicy } })}>
-                    <option value="full-history">完整历史</option>
-                    <option value="hide-first-read">第 2 轮隐藏首次读取</option>
-                  </select>
-                </label>
-                <label>
-                  <ShieldCheck size={15} /> Permission
-                  <select data-testid="permission-policy" disabled={running} value={permissionPolicy}
-                    onChange={(event) => setAgent({ ...agent, modules: { ...agent.modules, permission: event.target.value as PermissionPolicy } })}>
-                    <option value="allow">允许读写</option>
-                    <option value="read-only">只读</option>
-                    <option value="ask-before-write">写入前询问</option>
-                  </select>
-                </label>
-                <label>
-                  <Workflow size={15} /> Orchestration
-                  <select data-testid="orchestration-policy" disabled={running} value={orchestrationPolicy}
-                    onChange={(event) => changeOrchestration(event.target.value as OrchestrationPolicy)}>
-                    <option value="none">单循环</option>
-                    <option value="plan-then-act">先计划再执行</option>
-                  </select>
-                </label>
+                <ModuleFields agent={agent} change={setAgent} disabled={running} />
               </div>
               <ExtensionControls dock={dock} running={running} />
-              <details className="builtin-engines">
-                <summary>内置引擎</summary>
-                {ENGINE_ROWS.map((engine) => {
-                  const Icon = icons[engine.id];
-                  return (
-                    <div key={engine.id} className="engine-row">
-                      <span className="engine-mark">
-                        <Icon size={16} />
-                      </span>
-                      {engine.id}
-                    </div>
-                  );
-                })}
-              </details>
+              <CurrentEngines agent={agent} />
             </>
           ) : null}
         </aside>

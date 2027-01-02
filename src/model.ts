@@ -29,6 +29,27 @@ export function mockModel(events: readonly SessionEvent[], input?: ContextInput)
   const canCheck = input && hasAddCheck(input.mcpTools);
   const skill = input?.skill?.name;
 
+  // A narrow context can evict the initial read. A denied write or a completed
+  // check is still conclusive. Never retry an approval just to recover history.
+  if (writeResult && !writeResult.ok) {
+    return { kind: "final", answer: `Could not write ${BUGGY_FILE}: ${writeResult.output}` };
+  }
+  const check = canCheck && lastToolResult(events, CHECK_ADD_TOOL);
+  if (check && skill !== "review-add") {
+    const verified = check.ok && check.output === addCheckMessage("addition");
+    return {
+      kind: "final",
+      answer: `${verified ? "Verified" : "Could not verify"} ${BUGGY_FILE} with MCP ${CHECK_ADD_TOOL}. ${check.output}`,
+    };
+  }
+  if (check && !readResult) {
+    return { kind: "final", answer: `Reviewed ${BUGGY_FILE}. MCP ${check.ok ? "check" : "check failed"}: ${check.output}` };
+  }
+  if (!readResult && writeResult) {
+    if (canCheck) return { kind: "tool_call", name: CHECK_ADD_TOOL, args: {} };
+    if (skill !== "fix-and-verify") return { kind: "final", answer: `Fixed ${BUGGY_FILE} for task "${task}".` };
+  }
+
   // 还没看见文件：先提出读取。模型自己打不开磁盘。
   if (!readResult) {
     return {
@@ -47,7 +68,6 @@ export function mockModel(events: readonly SessionEvent[], input?: ContextInput)
 
   // The deterministic mock follows the two bundled skill names. The full instructions remain in its input.
   if (skill === "review-add") {
-    const check = lastToolResult(events, CHECK_ADD_TOOL);
     if (canCheck && !check) return { kind: "tool_call", name: CHECK_ADD_TOOL, args: {} };
     const finding = addCheckMessage(checkAddSource(readResult.output));
     const confirmation = check ? ` MCP ${check.ok ? "check" : "check failed"}: ${check.output}` : "";
@@ -67,22 +87,7 @@ export function mockModel(events: readonly SessionEvent[], input?: ContextInput)
     };
   }
 
-  if (writeResult && !writeResult.ok) {
-    return {
-      kind: "final",
-      answer: `Could not write ${BUGGY_FILE}: ${writeResult.output}`,
-    };
-  }
-
-  if (canCheck) {
-    const check = lastToolResult(events, CHECK_ADD_TOOL);
-    if (!check) return { kind: "tool_call", name: CHECK_ADD_TOOL, args: {} };
-    const verified = check.ok && check.output === addCheckMessage("addition");
-    return {
-      kind: "final",
-      answer: `${verified ? "Verified" : "Could not verify"} ${BUGGY_FILE} with MCP ${CHECK_ADD_TOOL}. ${check.output}`,
-    };
-  }
+  if (canCheck) return { kind: "tool_call", name: CHECK_ADD_TOOL, args: {} };
 
   if (skill === "fix-and-verify") {
     if (!writeResult) return { kind: "final", answer: `${BUGGY_FILE} already uses addition.` };

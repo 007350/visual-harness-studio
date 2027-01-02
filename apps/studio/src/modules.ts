@@ -1,4 +1,4 @@
-import { engines } from "../../../src/agent-config.ts";
+import { registry } from "../../../src/builtin-modules.ts";
 
 export type ModuleId =
   | "loop"
@@ -36,11 +36,11 @@ export const MODULES: StudioModule[] = [
     title: "Loop",
     accent: "#2f7fe0",
     position: [0, 0, 0],
-    engines: engines.loop,
+    engines: registry.list("loop").map(entry => entry.id),
     explain: {
       role: "循环决定何时继续、何时停止。它反复读会话，再问模型下一步。",
       without: "没有循环，模型只会回答一次，任务不会自己往下走。",
-      swap: "可以在左侧切换 Loop 使用的上下文、权限和编排策略。",
+      swap: "切换 ReAct 或步数预算循环，观察模型在预算用完前能否完成任务。",
     },
   },
   {
@@ -48,11 +48,11 @@ export const MODULES: StudioModule[] = [
     title: "Context",
     accent: "#10a3c4",
     position: ringPosition(0),
-    engines: engines.context,
+    engines: registry.list("context").map(entry => entry.id),
     explain: {
       role: "上下文决定这一轮模型能看见什么。",
       without: "没有它，模型可能看见全部历史，或什么都对不上。",
-      swap: "可以隐藏首次读取，或插入 Skills 卡带。打开模型上下文，对照每轮收到的指令和记录。",
+      swap: "可以隐藏首次读取，或用滑动窗口限制可见轮数。打开模型上下文，对照每轮收到的指令和记录。",
     },
   },
   {
@@ -60,7 +60,7 @@ export const MODULES: StudioModule[] = [
     title: "Model",
     accent: "#7a5cf0",
     position: ringPosition(1),
-    engines: engines.model,
+    engines: registry.list("model").map(entry => entry.id),
     explain: {
       role: "模型根据当前会话提出下一步。它自己不改文件。",
       without: "没有模型，循环不知道下一步该做什么。",
@@ -72,7 +72,7 @@ export const MODULES: StudioModule[] = [
     title: "Permission",
     accent: "#e9a11b",
     position: ringPosition(2),
-    engines: engines.permission,
+    engines: registry.list("permission").map(entry => entry.id),
     explain: {
       role: "权限决定工具能不能跑。",
       without: "没有权限，任何工具调用都会直接执行。",
@@ -84,7 +84,7 @@ export const MODULES: StudioModule[] = [
     title: "Tools",
     accent: "#14a37a",
     position: ringPosition(3),
-    engines: engines.tools,
+    engines: registry.list("tools").map(entry => entry.id),
     explain: {
       role: "工具真正读写文件、搜索、执行命令。模型只能提出调用。",
       without: "没有工具，模型说要改文件，磁盘上什么也不会变。",
@@ -96,7 +96,7 @@ export const MODULES: StudioModule[] = [
     title: "Session",
     accent: "#e2578b",
     position: ringPosition(4),
-    engines: engines.session,
+    engines: registry.list("session").map(entry => entry.id),
     explain: {
       role: "会话是只追加的日志，也是唯一事实源。",
       without: "没有会话，循环只能靠旁边的临时记忆，对不上发生过什么。",
@@ -108,7 +108,7 @@ export const MODULES: StudioModule[] = [
     title: "Orchestration",
     accent: "#f07a4b",
     position: ringPosition(5),
-    engines: engines.orchestration,
+    engines: registry.list("orchestration").map(entry => entry.id),
     explain: {
       role: "编排决定要不要派生子任务。",
       without: "没有它，所有工作都挤在同一条循环里。",
@@ -155,11 +155,4 @@ export const PRESETS = [
     title: "先计划再执行",
     modules: MODULES.map((module) => module.id),
   },
-] as const;
-
-export const ENGINE_ROWS = [
-  { id: "react-loop", mark: "∞" },
-  { id: "mock-model", mark: "▣" },
-  { id: "typed-tools", mark: "⚒" },
-  { id: "studio-host", mark: ">_" },
 ] as const;

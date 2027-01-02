@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, CheckCircle2, Download, FileUp, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { compatibilityNote, defaultAgent, engines, MAX_CONFIG_BYTES, type AgentConfig } from "../../../src/agent-config.ts";
 import type { AgentLibrary } from "./agent-library.ts";
+import { moduleKinds } from "../../../src/registry.ts";
+import { registry } from "../../../src/builtin-modules.ts";
+import { ModuleFields } from "./ModuleFields.tsx";
 import "./agent-manager.css";
 
 const titles = {
-  "full-history": "完整历史", "hide-first-read": "第 2 轮隐藏首次读取",
-  allow: "允许读写", "read-only": "只读", "ask-before-write": "写入前询问",
-  none: "单循环", "plan-then-act": "先计划再执行",
   "review-add": "只读审查", "fix-and-verify": "修复并复核", "add-check": "add-check · 静态检查",
 };
 
@@ -32,6 +32,7 @@ export function AgentManager({ library, close }: { library: AgentLibrary; close:
   const note = compatibilityNote(draft);
   const switching = original !== library.active || (original === null && (imported || draft.name !== library.agent.name));
   const sameRuntime = draft.view === library.agent.view
+    && JSON.stringify(draft.options) === JSON.stringify(library.agent.options)
     && JSON.stringify(draft.modules) === JSON.stringify(library.agent.modules)
     && JSON.stringify(draft.extensions) === JSON.stringify(library.agent.extensions);
 
@@ -111,31 +112,23 @@ export function AgentManager({ library, close }: { library: AgentLibrary; close:
           </div>
           <input id="agent-name" aria-label="Agent 名称" maxLength={60} value={draft.name}
             onChange={event => setDraft({ ...draft, name: event.target.value })} />
-          <h3>运行架构 <small>v1</small></h3>
+          <div className="agent-title-row agent-architecture">
+            <h3>运行架构 <small>v1</small></h3>
+            <label className="agent-view">工作台视图
+              <select aria-label="工作台视图" disabled={busy} value={draft.view} data-testid="agent-view" onChange={event => setDraft({ ...draft, view: event.target.value as AgentConfig["view"] })}>
+                <option value="full">完整视图</option>
+                <option value="minimal" disabled={modules.orchestration !== "none"}>最小组合</option>
+              </select>
+            </label>
+          </div>
           <div className="agent-fixed">
-            {(["loop", "model", "tools", "session"] as const).map(id => (
+            {moduleKinds.filter(kind => registry.list(kind).length === 1 && !registry.resolve(kind, modules[kind]).parameter).map(id => (
               <div key={id}><span>{id}</span><code>{modules[id]}</code></div>
             ))}
             <div><span>Host</span><code>浏览器教学</code></div>
           </div>
           <div className="agent-fields">
-            {(["context", "permission", "orchestration"] as const).map(id => (
-              <label key={id}>{id}
-                <select value={modules[id]} data-testid={"agent-" + id} onChange={event => {
-                  const value = event.target.value;
-                  setDraft({ ...draft, modules: { ...modules, [id]: value },
-                    view: value === "plan-then-act" ? "full" : draft.view });
-                }}>
-                  {engines[id].map(value => <option key={value} value={value}>{titles[value]}</option>)}
-                </select>
-              </label>
-            ))}
-            <label>工作台视图
-              <select value={draft.view} data-testid="agent-view" onChange={event => setDraft({ ...draft, view: event.target.value as AgentConfig["view"] })}>
-                <option value="full">完整视图</option>
-                <option value="minimal" disabled={modules.orchestration !== "none"}>最小组合</option>
-              </select>
-            </label>
+            <ModuleFields agent={draft} change={setDraft} disabled={busy} editor />
             {(["skills", "mcp"] as const).map(id => (
               <label key={id}>{id === "mcp" ? "MCP" : "Skills"}
                 <select value={extensions[id][0] ?? ""} data-testid={"agent-" + id} onChange={event => {

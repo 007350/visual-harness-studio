@@ -15,6 +15,11 @@ try {
   await page.route("**/StudioScene.tsx*", route => route.fulfill({
     contentType: "application/javascript", body: "export function StudioScene() { return null; }",
   }));
+  // Shorten only the teaching animation delays for the interaction test.
+  await page.addInitScript(() => {
+    const delay = window.setTimeout;
+    window.setTimeout = (f, ms, ...args) => delay(f, ms === 1150 ? 8 : ms, ...args);
+  });
   await page.goto(process.env.STUDIO_URL ?? "http://localhost:5173");
   const byId = id => page.getByTestId(id);
   const open = () => byId("agent-config").click();
@@ -64,6 +69,35 @@ try {
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   assert.equal(await byId("permission-policy").inputValue(), "ask-before-write");
+
+  // The sidebar and editor discover both new engines from the same registry.
+  await byId("preset-default").click();
+  await byId("permission-policy").selectOption("allow");
+  await byId("loop-policy").selectOption("budget-loop");
+  await byId("context-policy").selectOption("sliding-window");
+  await byId("maxSteps").selectOption("1");
+  await byId("start-run").click();
+  await page.locator('[data-testid="run-status"][data-state="budget"]').waitFor();
+  assert.equal(await byId("session-log").locator(".log-tool_call").count(), 1);
+  assert.match(await byId("budget-track").innerText(), /1 \/ 1/);
+  await open();
+  assert.equal(await byId("agent-maxSteps").inputValue(), "1");
+  await byId("agent-maxSteps").selectOption("3");
+  assert.equal(await byId("agent-windowSize").inputValue(), "1");
+  await save();
+  await page.reload();
+  assert.equal(await byId("maxSteps").inputValue(), "3");
+  await byId("start-run").click();
+  await page.locator('[data-testid="run-status"][data-state="stopped"]').waitFor();
+  assert.equal(await byId("context-visible").locator("li").count(), 3);
+  assert.equal(await byId("context-history").locator('[data-hidden="true"]').count(), 2);
+  assert.match(await byId("budget-track").innerText(), /3 \/ 3/);
+  await byId("context-round").first().click();
+  assert.match(await byId("budget-track").innerText(), /1 \/ 3/);
+  await byId("context-policy").selectOption("full-history");
+  assert.equal(await byId("windowSize").count(), 0);
+  await byId("loop-policy").selectOption("react-loop");
+  assert.equal(await byId("maxSteps").count(), 0);
 
   // A stale tab must not overwrite another tab's library.
   await page.evaluate(() => localStorage.removeItem("visual-harness-studio.agents.v1"));

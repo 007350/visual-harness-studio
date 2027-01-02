@@ -12,7 +12,12 @@ export type SessionEvent =
   | { type: "tool_result"; name: string; ok: boolean; output: string }
   | { type: "final"; answer: string };
 
-export class SessionLog {
+export interface Session {
+  append(event: SessionEvent): void;
+  read(): readonly SessionEvent[];
+}
+
+export class SessionLog implements Session {
   readonly #events: SessionEvent[] = [];
 
   append(event: SessionEvent): void {

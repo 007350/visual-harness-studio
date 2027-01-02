@@ -10,7 +10,7 @@ function loadLibrary(): Library & { snapshot: string | null; warning?: string } 
     const data = localStorage.getItem(key);
     if (data === null) return { ...empty, snapshot: null };
     const parsed = JSON.parse(data);
-    const agents: AgentConfig[] = parsed.agents.map(validateAgent);
+    const agents: AgentConfig[] = parsed.agents.map((value: unknown) => validateAgent(value));
     if (new Set(agents.map(agent => agent.name)).size !== agents.length) throw new Error();
     const active = agents.some(agent => agent.name === parsed.active) ? parsed.active : null;
     return { agents, active, snapshot: data };

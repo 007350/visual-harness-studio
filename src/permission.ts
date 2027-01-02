@@ -2,6 +2,10 @@ export const permissionPolicies = ["allow", "read-only", "ask-before-write"] as 
 export type PermissionPolicy = (typeof permissionPolicies)[number];
 export type ToolCall = { name: string; args: Record<string, string> };
 
+export type PermissionEngine = (
+  call: ToolCall, ask: ((call: ToolCall) => Promise<boolean>) | undefined, trustedReadOnly: boolean,
+) => Promise<string | undefined>;
+
 export async function authorizeTool(
   call: ToolCall,
   policy: PermissionPolicy = "allow",

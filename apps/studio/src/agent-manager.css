@@ -128,3 +128,14 @@
   .agent-manager footer button:not(.agent-delete) svg { display: none; }
   .topbar .top-actions button { padding-inline: 8px; }
 }
+.agent-architecture { margin: 16px 0 10px; }
+.agent-architecture h3 { margin: 0; }
+.agent-architecture .agent-view {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-500);
+  font-size: 12px;
+  font-weight: 400;
+}
+.agent-architecture .agent-view select { width: auto; margin: 0; padding: 5px 6px; }

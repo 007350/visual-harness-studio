@@ -23,12 +23,13 @@
 | 字段 | 支持范围 |
 | --- | --- |
 | `version` 和 `name` | 版本号固定为数字 1，名称为 1–60 个字符 |
-| `modules` | 必填。Loop、Model、Session、Tools 使用示例中的四个内置引擎。Context、Permission、Orchestration 分别选择上下文、写入审批和编排策略 |
+| `modules` | 必填。七个字段分别选择[已注册的实现](modules.md)。原有 v1 文件可直接使用 |
+| `options` | 可选。`budget-loop` 支持 `maxSteps`，范围 1–32，默认 3。`sliding-window` 支持 `windowSize`，范围 1–16，默认 1。均使用整数 |
 | `extensions.skills` | 默认空数组。最多一个内置技能，取值为 `review-add` 或 `fix-and-verify` |
 | `extensions.mcp` | 默认空数组。可指定 `add-check`，浏览器通过内存连接，Node 通过 stdio 连接 |
 | `view` | 省略时使用 `full`。最小视图 `minimal` 只支持单循环 `none`，隐藏的上下文与权限策略仍然生效 |
 
-[配置校验器](../src/agent-config.ts)列出全部可用标识。未知字段、引擎或版本会被拒绝。只读策略配合修复技能可以演示权限拒绝，编辑器会显示提示。导入预览不会启动服务，应用配置后只会连接所选的内置示例服务。每次运行都重新创建样例和会话。Host 由入口决定，配置不能指定命令、地址、密钥、项目路径或既有授权。
+[配置校验器](../src/agent-config.ts)按[内置注册表](../src/builtin-modules.ts)检查模块选择和参数。未知字段、引擎或版本会被拒绝。只读策略配合修复技能可以演示权限拒绝，编辑器会显示提示。导入预览不会启动服务，应用配置后只会连接所选的内置示例服务。每次运行都重新创建样例和会话。Host 由入口决定，配置不能指定命令、地址、密钥、项目路径或既有授权。
 
 ## 从云端实验到桌面工作（规划）
 

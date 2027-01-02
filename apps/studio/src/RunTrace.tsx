@@ -49,6 +49,18 @@ export function ContextTrace({ turns, events, phases }: {
           </button>
         ))}
       </div>
+      {turn.budget && (
+        <div className="budget-track" data-testid="budget-track">
+          <span>任务步数</span>
+          <progress max={turn.budget.limit} value={turn.budget.used} aria-label="已用步数" />
+          <strong>{turn.budget.used} / {turn.budget.limit}</strong>
+        </div>
+      )}
+      {turn.policy === "sliding-window" && (
+        <p className="trace-hint" data-testid="window-trace">
+          滑动窗口保留任务与交接信息。本轮有 {turn.hidden.length} 条记录留在会话中，未传给模型。
+        </p>
+      )}
       {turn.skill && (
         <details className="extension-detail" data-testid="context-skill" key={turn.skill.name}>
           <summary>技能指令 · {turn.skill.name}</summary>
@@ -88,7 +100,7 @@ export function ContextTrace({ turns, events, phases }: {
         </div>
       </div>
       <p data-testid="context-next-step">{turn.step.kind === "tool_call" ? `模型接下来请求 ${turn.step.name}。` : "模型接下来给出最终回答。"}</p>
-      {turn.hidden.length > 0 && turn.step.kind === "tool_call" && turn.step.name === "read_file" && (
+      {turn.policy === "hide-first-read" && turn.hidden.length > 0 && turn.step.kind === "tool_call" && turn.step.name === "read_file" && (
         <p>首次读取仍保存在会话中。本轮看不到首次读取结果，因此再次读取。</p>
       )}
     </section>

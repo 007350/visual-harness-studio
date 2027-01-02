@@ -1,0 +1,13 @@
+version: 1
+name: 三步修复实验
+modules:
+  loop: budget-loop
+  model: mock-model
+  session: event-log
+  tools: typed-tools
+  context: sliding-window
+  permission: allow
+  orchestration: none
+options:
+  maxSteps: 3
+  windowSize: 1

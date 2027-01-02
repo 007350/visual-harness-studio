@@ -8,9 +8,9 @@ import { createInterface } from "node:readline/promises";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { defaultAgent, validateAgent, MAX_CONFIG_BYTES, compatibilityNote } from "../src/agent-config.ts";
 import { parseAgentFile, serializeAgent } from "../src/config-file.ts";
-import { runAgent } from "../src/run-agent.ts";
+import { buildAgent } from "../src/run-agent.ts";
 import { connectMcpTransport } from "../src/mcp.ts";
-import { SessionLog } from "../src/session.ts";
+import { BudgetExceeded } from "../src/budget-loop.ts";
 import { parseSkill } from "../src/skills.ts";
 import { BUGGY_SOURCE } from "../src/tools.ts";
 
@@ -66,7 +66,7 @@ async function execute(config) {
       console.log(`[stdio] ${mcp.serverInfo.name} · ${mcp.tools.map(tool => tool.name).join(", ")}`);
     }
     if (skill) console.log(`[skill] ${skill.name}`);
-    const answer = await runAgent(config, new SessionLog(), "检查 add.js 的加法实现", {
+    const agent = buildAgent(config, {
       skill, mcp, askPermission,
       executeTool({ name, args }) {
         if (args.path === "add.js") {
@@ -79,8 +79,19 @@ async function execute(config) {
         return { name, ok: false, output: "Only the sample file add.js is supported." };
       },
       onUpdate(events) { console.log(JSON.stringify(events.at(-1))); },
-    }, phase => console.log(`[phase] ${phase.id} · ${phase.detail}`));
-    console.log("[answer]", answer);
+      onTurn({ budget, policy, hidden }) {
+        if (budget) console.log(`[budget] ${budget.used}/${budget.limit}`);
+        if (policy === "sliding-window") console.log("[window] hidden", JSON.stringify(hidden));
+      },
+    });
+    try {
+      const answer = await agent.run("检查 add.js 的加法实现", phase => console.log(`[phase] ${phase.id} · ${phase.detail}`));
+      console.log("[answer]", answer);
+    } catch (error) {
+      if (!(error instanceof BudgetExceeded)) throw error;
+      console.log("[stopped]", error.message);
+      process.exitCode = 2;
+    }
     console.log("[add.js]", readFileSync(path, "utf8").trim());
   } finally {
     try { await mcp?.close(); }

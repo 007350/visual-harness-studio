@@ -1,7 +1,8 @@
+import type { ModuleRegistry } from "./registry.ts";
 import { parseDocument, stringify } from "yaml";
 import { MAX_CONFIG_BYTES, validateAgent, type AgentConfig } from "./agent-config.ts";
 
-export function parseAgentFile(text: string): AgentConfig {
+export function parseAgentFile(text: string, catalog?: ModuleRegistry): AgentConfig {
   if (new TextEncoder().encode(text).length > MAX_CONFIG_BYTES) throw new Error("配置文件不能超过 64 KiB。");
   const doc = parseDocument(text, { schema: "core", stringKeys: true, prettyErrors: false });
   if (doc.errors.length || doc.warnings.length) {
@@ -13,10 +14,10 @@ export function parseAgentFile(text: string): AgentConfig {
   } catch {
     throw new Error("配置不支持 YAML 别名或循环引用。");
   }
-  return validateAgent(value);
+  return validateAgent(value, catalog);
 }
 
-export function serializeAgent(config: AgentConfig, format: "yaml" | "json" = "yaml") {
-  const clean = validateAgent(config);
+export function serializeAgent(config: AgentConfig, format: "yaml" | "json" = "yaml", catalog?: ModuleRegistry) {
+  const clean = validateAgent(config, catalog);
   return format === "json" ? JSON.stringify(clean, null, 2) + "\n" : stringify(clean);
 }

@@ -1642,3 +1642,41 @@ textarea:focus-visible {
 .builtin-engines summary { color: var(--ink-500); }
 .run-trace .extension-detail { margin: 6px 0; }
 .workspace-note { margin: -4px 0 8px; font-size: 12px; color: var(--ink-500); }
+
+.module-field { min-width: 0; }
+.module-field .module-parameter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--accent-700);
+  font-size: 12px;
+}
+.module-field .module-parameter select {
+  margin: 0;
+  width: 68px;
+  padding: 4px 8px;
+  border-color: #ccdef6;
+  background: var(--surface-tint);
+}
+.module-description {
+  margin: 6px 0 0;
+  color: var(--ink-500);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.budget-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  margin: 10px 0;
+  background: var(--surface-tint);
+  color: var(--accent-700);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+.budget-track progress { flex: 1; min-width: 0; height: 8px; accent-color: var(--accent-600); }
+.run-status[data-state="budget"] { background: #fff8e9; color: #925806; border-color: #f4d396; }
+.run-status[data-state="budget"]::before { background: #d5851e; }
