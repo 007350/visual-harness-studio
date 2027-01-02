@@ -308,13 +308,14 @@ function ContextBody({ accent }: { accent: string }) {
     [],
   );
 
-  const { demo, events, separated } = useMotion();
+  const { demo, context, separated } = useMotion();
+  const lastVisible = context?.visible.at(-1)?.number;
   useFrame((_, dt) => {
     sheets.current.forEach((group, index) => {
       if (!group) return;
       const compressed = demo && demo.stage >= 1;
-      const eject = demo?.stage === 2 && index === 4;
-      const focus = demo ? demo.stage === 0 && index === 4 : events.length > 0 && index === (events.length - 1) % 5;
+      const eject = demo ? demo.stage === 2 && index === 4 : context?.hidden.some((record) => (record - 1) % 5 === index);
+      const focus = demo ? demo.stage === 0 && index === 4 : lastVisible !== undefined && (lastVisible - 1) % 5 === index;
       const level = compressed ? -0.31 + index * 0.079 : CTX_SHEET_LEVELS[index];
       const depth = eject ? 0.78 : focus ? 0.29 : (index - 2) * 0.05;
       group.position.y = THREE.MathUtils.damp(group.position.y, level + (separated ? index * 0.155 : 0), 6, dt);
@@ -500,8 +501,8 @@ function ToolsBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
   const bigGear = useRef<THREE.Group>(null);
   const smallGear = useRef<THREE.Group>(null);
-  const { demo, running, events } = useMotion();
-  const machining = demo ? demo.stage === 1 : running && events.at(-1)?.type === "tool_call";
+  const { demo, running, activity } = useMotion();
+  const machining = demo ? demo.stage === 1 : running && activity?.kind === "tool";
   useFrame((_, dt) => {
     if (!bigGear.current || !smallGear.current) return;
     bigGear.current.rotation.y += dt * (machining ? 3.2 : 0.09);
@@ -633,10 +634,10 @@ function PermissionBody({ accent }: { accent: string }) {
     [],
   );
   const beaconMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffb43c").multiplyScalar(2) }), []);
-  const { demo } = useMotion();
+  const { demo, permission } = useMotion();
   const door = useRef<THREE.Group>(null);
-  const open = demo?.stage === 1;
-  const denied = demo?.stage === 2;
+  const open = demo ? demo.stage === 1 : permission?.state === "allowed";
+  const denied = demo ? demo.stage === 2 : permission?.state === "denied";
   useFrame(({ clock }, dt) => {
     if (!dial.current || !handle.current || !door.current) return;
     const t = clock.elapsedTime;
@@ -878,13 +879,15 @@ function OrchestrationBody({ accent }: { accent: string }) {
   const hubLed = useRef<THREE.Mesh>(null);
   const hubBand = useRef<THREE.Mesh>(null);
 
-  const { demo } = useMotion();
+  const { demo, phase } = useMotion();
+  const activeNode = demo?.stage ?? (phase === "inspect" ? 0 : phase === "execute" ? 1 : phase === "verify" ? 2 : undefined);
+  const gathered = demo ? demo.stage === 2 : phase === "summary";
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
-    if (rotor.current) rotor.current.rotation.y = THREE.MathUtils.damp(rotor.current.rotation.y, demo ? (demo.stage * Math.PI) / 3 : 0, 4, dt);
+    if (rotor.current) rotor.current.rotation.y = THREE.MathUtils.damp(rotor.current.rotation.y, ((activeNode ?? 0) * Math.PI) / 3, 4, dt);
     sats.current.forEach((group, index) => {
       if (!group) return;
-      const engaged = demo && (demo.stage === 2 || index === demo.stage);
+      const engaged = gathered || index === activeNode;
       group.position.y = THREE.MathUtils.damp(group.position.y, engaged ? 0.124 : 0, 5, dt);
     });
     if (hubLed.current) hubLed.current.scale.setScalar(1 + Math.sin(t * 2.4) * 0.18);
@@ -934,7 +937,7 @@ function OrchestrationBody({ accent }: { accent: string }) {
               <group key={angle} rotation={[0, -angle, 0]}>
                 <mesh position={[0.39, -0.066, 0]}>
                   <boxGeometry args={[0.286, 0.015, 0.024]} />
-                  <meshBasicMaterial color={demo && (demo.stage === 2 || index === demo.stage) ? "#ffb948" : "#613b21"} />
+                  <meshBasicMaterial color={gathered || index === activeNode ? "#ffb948" : "#613b21"} />
                 </mesh>
                 {/* 金色连臂 */}
                 <mesh position={[0.4, -0.085, 0]} material={MAT.brass} castShadow>

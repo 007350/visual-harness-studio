@@ -8,6 +8,8 @@ export const MotionContext = createContext<Motion>({
   running: false,
   demo: null,
   separated: false,
+  activity: null,
+  permission: null,
 });
 
 export function useMotion() {

@@ -138,7 +138,7 @@ export function StudioScene(props: SceneProps) {
   const floorGradient = useMemo(() => floorTexture(), []);
   useEffect(() => () => floorGradient.dispose(), [floorGradient]);
   const { events, running, separated, demo } = props.motion;
-  const transfers = transfersFor(events.at(-1), running);
+  const transfers = transfersFor(props.motion);
   const isActive = (id: ModuleId) =>
     id === "loop" ? running : !!transfers[id] || demo?.id === id;
   return (
@@ -215,8 +215,7 @@ export function StudioScene(props: SceneProps) {
             <MotionContext.Provider
               key={module.id}
               value={{
-                events,
-                running,
+                ...props.motion,
                 separated: separated && props.selected === module.id,
                 demo: demo?.id === module.id ? demo : null,
               }}

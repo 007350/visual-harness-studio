@@ -20,7 +20,9 @@ const FIXED_SOURCE = `export function add(a, b) {
 
 export function mockModel(events: readonly SessionEvent[]): ModelStep {
   const task = readTask(events);
-  const readResult = lastToolResult(events, "read_file");
+  const handoff = events.find((event) => event.type === "handoff");
+  const inspection = handoff?.name === "read_file" ? handoff : undefined;
+  const readResult = lastToolResult(events, "read_file") ?? inspection;
   const writeResult = lastToolResult(events, "write_file");
 
   // 还没看见文件：先提出读取。模型自己打不开磁盘。
@@ -54,6 +56,13 @@ export function mockModel(events: readonly SessionEvent[]): ModelStep {
     return {
       kind: "final",
       answer: `Could not write ${BUGGY_FILE}: ${writeResult.output}`,
+    };
+  }
+
+  if (inspection) {
+    return {
+      kind: "final",
+      answer: writeResult ? `Fixed ${BUGGY_FILE} using the inspection result.` : `${BUGGY_FILE} already uses addition.`,
     };
   }
 

@@ -7,6 +7,7 @@
 
 export type SessionEvent =
   | { type: "task"; text: string }
+  | { type: "handoff"; name: string; ok: boolean; output: string }
   | { type: "tool_call"; name: string; args: Record<string, string> }
   | { type: "tool_result"; name: string; ok: boolean; output: string }
   | { type: "final"; answer: string };

@@ -39,24 +39,27 @@ test("a preview cannot write to the live log or affect the next run", () => {
   );
 });
 
-test("the lesson 2 run drives the right circuits and leaves demo-only modules idle", async () => {
+test("the lesson 2 run drives circuits from Context through execution", async () => {
   const frames = [];
   const session = new SessionLog();
   const workspace = createMockWorkspace();
   await runLoop(session, "修复 add.js", {
     askModel: mockModel,
     executeTool: workspace.executeTool,
-    onUpdate(events, status) {
-      frames.push(transfersFor(events.at(-1), status === "running"));
+    onActivity(activity) {
+      frames.push(transfersFor({ events: session.read(), running: true, activity }));
     },
   });
   assert.deepEqual(frames, [
-    { host: 1, session: -1 },
-    { model: 1, tools: -1 },
+    { context: 1, model: -1 },
+    { model: 1, permission: -1 },
+    { permission: 1, tools: -1 },
     { tools: 1, session: -1 },
-    { model: 1, tools: -1 },
+    { context: 1, model: -1 },
+    { model: 1, permission: -1 },
+    { permission: 1, tools: -1 },
     { tools: 1, session: -1 },
-    {},
+    { context: 1, model: -1 },
   ]);
   assert.deepEqual(session.read().map(eventText), [
     "TASK  修复 add.js",

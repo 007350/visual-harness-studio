@@ -292,11 +292,10 @@ function Link() {
 }
 
 export function ToolArm() {
-  const { demo, events, running } = useMotion();
-  const last = events.at(-1);
-  const stage = demo?.stage ?? (running && last?.type === "tool_call" ? 1 : 2);
-  const write =
-    demo || (last?.type === "tool_call" && last.name === "write_file");
+  const { demo, activity, running } = useMotion();
+  const call = running && activity?.kind === "tool" ? activity.call : undefined;
+  const stage = demo?.stage ?? (call ? 1 : 2);
+  const write = demo || call?.name === "write_file";
   const shoulder = useRef<THREE.Group>(null);
   const elbow = useRef<THREE.Group>(null);
   const tip = useRef<THREE.Group>(null);

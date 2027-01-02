@@ -1,35 +1,29 @@
-/**
- * Loop：反复读会话、问模型、执行它提出的工具，直到最终回答。
- *
- * 模型提议，harness 动手。工具结果写回会话后，循环继续。
- * 进度只存在会话日志里。循环自己不另存一份。
- */
-
+/** The harness asks for a model step, authorizes tools, and records their results. */
+import { buildContext, type ContextPolicy } from "./context.ts";
 import type { ModelStep } from "./model.ts";
-import {
-  readFinalAnswer,
-  SessionLog,
-  type SessionEvent,
-} from "./session.ts";
+import { authorizeTool, type PermissionPolicy, type ToolCall } from "./permission.ts";
+import { readFinalAnswer, SessionLog, type SessionEvent } from "./session.ts";
 
 const MAX_TURNS = 8;
 
-export type ToolResult = {
-  name: string;
-  ok: boolean;
-  output: string;
-};
+export type ToolResult = { name: string; ok: boolean; output: string };
+export type ContextTurn = ReturnType<typeof buildContext> & { step: ModelStep };
+export type LoopActivity =
+  | { kind: "context"; input: ReturnType<typeof buildContext> }
+  | { kind: "permission"; state: "pending" | "allowed" | "denied"; call: ToolCall }
+  | { kind: "tool"; call: ToolCall }
+  | { kind: "result"; executed: boolean };
 
 export type LoopRuntime = {
   askModel: (events: readonly SessionEvent[]) => ModelStep;
-  executeTool: (call: {
-    name: string;
-    args: Record<string, string>;
-  }) => ToolResult | Promise<ToolResult>;
-  onUpdate?: (
-    events: readonly SessionEvent[],
-    status: "running" | "stopped",
-  ) => void;
+  executeTool: (call: ToolCall) => ToolResult | Promise<ToolResult>;
+  contextPolicy?: ContextPolicy;
+  permissionPolicy?: PermissionPolicy;
+  handoff?: ToolResult;
+  askPermission?: (call: ToolCall) => Promise<boolean>;
+  onTurn?: (turn: ContextTurn) => void;
+  onActivity?: (activity: LoopActivity) => void;
+  onUpdate?: (events: readonly SessionEvent[], status: "running" | "stopped") => void;
   pauseMs?: number;
 };
 
@@ -39,39 +33,48 @@ export async function runLoop(
   runtime: LoopRuntime,
 ): Promise<string> {
   session.append({ type: "task", text: task });
+  if (runtime.handoff) session.append({ ...runtime.handoff, type: "handoff" });
   runtime.onUpdate?.(session.read(), "running");
   await pause(runtime.pauseMs);
 
   for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
     const events = session.read();
-
     const alreadyDone = readFinalAnswer(events);
-    if (alreadyDone) {
+    if (alreadyDone !== undefined) {
       runtime.onUpdate?.(events, "stopped");
       return alreadyDone;
     }
 
-    const step = runtime.askModel(events);
+    const input = buildContext(events, turn, runtime.contextPolicy);
+    const step = runtime.askModel(input.visible.map(({ event }) => event));
+    runtime.onTurn?.({ ...input, step });
+    if (runtime.onActivity) {
+      runtime.onActivity({ kind: "context", input });
+      await pause(runtime.pauseMs);
+    }
 
     if (step.kind === "tool_call") {
-      session.append({
-        type: "tool_call",
-        name: step.name,
-        args: step.args,
-      });
+      const call: ToolCall = { name: step.name, args: step.args };
+      session.append({ type: "tool_call", ...call });
       runtime.onUpdate?.(session.read(), "running");
-      await pause(runtime.pauseMs);
 
-      const result = await runtime.executeTool({
-        name: step.name,
-        args: step.args,
-      });
-      session.append({
-        type: "tool_result",
-        name: result.name,
-        ok: result.ok,
-        output: result.output,
-      });
+      const ask = runtime.askPermission;
+      const rejection = await authorizeTool(call, runtime.permissionPolicy, ask && ((request) => {
+        runtime.onActivity?.({ kind: "permission", state: "pending", call });
+        return ask(request);
+      }));
+      runtime.onActivity?.({ kind: "permission", state: rejection ? "denied" : "allowed", call });
+      await pause(runtime.onActivity ? runtime.pauseMs : undefined);
+
+      if (!rejection) {
+        runtime.onActivity?.({ kind: "tool", call });
+        await pause(runtime.pauseMs);
+      }
+      const result = rejection
+        ? { name: call.name, ok: false, output: rejection }
+        : await runtime.executeTool(call);
+      session.append({ type: "tool_result", ...result });
+      runtime.onActivity?.({ kind: "result", executed: !rejection });
       runtime.onUpdate?.(session.read(), "running");
       await pause(runtime.pauseMs);
       continue;
@@ -87,7 +90,5 @@ export async function runLoop(
 
 function pause(ms: number | undefined): Promise<void> {
   if (!ms) return Promise.resolve();
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

@@ -1,4 +1,6 @@
 import type { SessionEvent } from "../../../src/session.ts";
+import type { ContextTurn, LoopActivity } from "../../../src/loop.ts";
+import type { PhaseId } from "../../../src/orchestration.ts";
 import type { ModuleId } from "./modules.ts";
 
 export const lessons = {
@@ -25,6 +27,10 @@ export type Motion = {
   running: boolean;
   demo: Demo | null;
   separated: boolean;
+  activity: LoopActivity | null;
+  permission: Extract<LoopActivity, { kind: "permission" }> | null;
+  context?: ContextTurn;
+  phase?: PhaseId;
 };
 
 const samples: SessionEvent[] = [
@@ -44,6 +50,8 @@ export function eventText(event: SessionEvent) {
   switch (event.type) {
     case "task":
       return "TASK  " + Array.from(event.text).slice(0, 13).join("");
+    case "handoff":
+      return "IN  " + event.name;
     case "tool_call":
       return "> " + event.name;
     case "tool_result":
@@ -53,21 +61,21 @@ export function eventText(event: SessionEvent) {
   }
 }
 
-export function transfersFor(
-  last: SessionEvent | undefined,
-  running: boolean,
-): Partial<Record<ModuleId, number>> {
+export function transfersFor({ events, running, activity, phase }: Motion): Partial<Record<ModuleId, number>> {
   if (!running) return {};
-  switch (last?.type) {
-    case "task":
-      return { host: 1, session: -1 };
-    case "tool_call":
-      return { model: 1, tools: -1 };
-    case "tool_result":
-      return { tools: 1, session: -1 };
-    default:
-      return {};
+  const transfers: Partial<Record<ModuleId, number>> = {};
+  if (phase) transfers.orchestration = phase === "verify" ? 1 : -1;
+  switch (activity?.kind) {
+    case "context":
+      return { ...transfers, context: 1, model: -1 };
+    case "permission":
+      return { ...transfers, model: 1, permission: -1 };
+    case "tool":
+      return { ...transfers, permission: 1, tools: -1 };
+    case "result":
+      return { ...transfers, ...(activity.executed ? { tools: 1 } : { permission: 1 }), session: -1 };
   }
+  return events.at(-1)?.type === "task" ? { ...transfers, host: 1, session: -1 } : transfers;
 }
 
 // Explanations for the three stops on each mechanical demonstration.

@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, Suspense, useState, useEffect } from "react";
 import {
   Orbit,
   Pause,
@@ -25,13 +25,17 @@ import {
   X,
   Mouse,
 } from "lucide-react";
-import { runLoop } from "../../../src/loop.ts";
+import { runLoop, type LoopActivity, type LoopRuntime } from "../../../src/loop.ts";
+import type { ContextPolicy } from "../../../src/context.ts";
 import { mockModel } from "../../../src/model.ts";
+import { runPlanThenAct, type OrchestrationPolicy, type Phase, type PhaseId } from "../../../src/orchestration.ts";
+import type { PermissionPolicy, ToolCall } from "../../../src/permission.ts";
 import { SessionLog, type SessionEvent } from "../../../src/session.ts";
 import { ENGINE_ROWS, MODULES, PRESETS, type ModuleId } from "./modules.ts";
 import { createMockWorkspace } from "./mockWorkspace.ts";
 import { lessons, notes, type Demo } from "./mechanisms.ts";
 import { StudioScene } from "./StudioScene.tsx";
+import { ContextTrace, OrchestrationTrace, type TracedTurn } from "./RunTrace.tsx";
 
 type RunState = "idle" | "running" | "stopped" | "error";
 
@@ -39,9 +43,6 @@ const icons = {
   "react-loop": LoopIcon,
   "mock-model": Cpu,
   "typed-tools": Wrench,
-  "prune-context": Layers,
-  "allow-ask-deny": ShieldCheck,
-  none: Workflow,
   "studio-host": Terminal,
 };
 
@@ -105,18 +106,25 @@ export function App() {
   const [runState, setRunState] = useState<RunState>("idle");
   const [runStatus, setRunStatus] = useState("还没运行。");
   const [events, setEvents] = useState<SessionEvent[]>([]);
+  const [contextPolicy, setContextPolicy] = useState<ContextPolicy>("full-history");
+  const [permissionPolicy, setPermissionPolicy] = useState<PermissionPolicy>("allow");
+  const [orchestrationPolicy, setOrchestrationPolicy] = useState<OrchestrationPolicy>("none");
+  const [turns, setTurns] = useState<TracedTurn[]>([]);
+  const [phases, setPhases] = useState<Phase[]>([]);
+  const [runNumber, setRunNumber] = useState(0);
+  const [runActivity, setRunActivity] = useState<LoopActivity | null>(null);
+  const [permission, setPermission] = useState<Extract<LoopActivity, { kind: "permission" }> | null>(null);
+  const [writePermission, setWritePermission] = useState<Extract<LoopActivity, { kind: "permission" }> | null>(null);
+  const [approval, setApproval] = useState<{ call: ToolCall; decide: (allowed: boolean) => void } | null>(null);
 
   const preset = PRESETS.find((item) => item.id === presetId) ?? PRESETS[0];
   const selectedModule =
     MODULES.find((module) => module.id === selected) ?? null;
 
-  const latest = events.at(-1);
+  const phase = phases.at(-1)?.id;
+  const gateState = running ? permission : writePermission ?? permission;
   const activity = running
-    ? latest?.type === "tool_call"
-      ? `模型请求执行 ${latest.name}`
-      : latest?.type === "tool_result"
-        ? `${latest.name} 的结果已写入会话`
-        : "Loop 正在读取任务"
+    ? activityText(runActivity)
     : hovered
       ? `悬停：${hovered}`
       : selected
@@ -137,7 +145,7 @@ export function App() {
       <p>
         {demo
           ? notes[demo.id][demo.stage]
-          : runSummary(selectedModule.id, events, runStatus)}
+          : runSummary(selectedModule.id, events, runStatus, turns, writePermission ?? permission, phases)}
       </p>
       <h2>你可以把它换成什么</h2>
       <p>{selectedModule.explain.swap}</p>
@@ -163,25 +171,51 @@ export function App() {
     setDemo(null);
     setRunning(true);
     setEvents([]);
+    setTurns([]);
+    setPhases([]);
+    setRunNumber((number) => number + 1);
+    setRunActivity(null);
+    setPermission(null);
+    setWritePermission(null);
     setRunState("running");
     setRunStatus("Loop 正在运行。");
+    let activePhase: PhaseId = "execute";
+    const runtime: LoopRuntime = {
+      askModel: mockModel,
+      executeTool: workspace.executeTool,
+      contextPolicy,
+      permissionPolicy,
+      pauseMs: 650,
+      askPermission(call) {
+        return new Promise((decide) => setApproval({ call, decide }));
+      },
+      onTurn(turn) {
+        const traced = { ...turn, phase: activePhase };
+        setTurns((previous) => [...previous, traced]);
+      },
+      onActivity(next) {
+        setRunActivity(next);
+        if (next.kind === "permission") {
+          setPermission(next);
+          if (next.call.name === "write_file") setWritePermission(next);
+        }
+      },
+      onUpdate(nextEvents) {
+        setEvents([...nextEvents]);
+      },
+    };
     try {
-      const answer = await runLoop(
-        session,
-        task.trim() || "修好失败的 add() 测试",
-        {
-          askModel: mockModel,
-          executeTool: workspace.executeTool,
-          pauseMs: 1100,
-          onUpdate(nextEvents, status) {
-            setEvents([...nextEvents]);
-            setRunState(status === "running" ? "running" : "stopped");
-            setRunStatus(
-              status === "running" ? "Loop 正在运行。" : "Loop 已停止。",
-            );
-          },
-        },
-      );
+      const goal = task.trim() || "修好失败的 add() 测试";
+      const answer = orchestrationPolicy === "plan-then-act"
+        ? await runPlanThenAct(session, goal, runtime, (next) => {
+            if (next.id !== activePhase) setRunActivity(null);
+            activePhase = next.id;
+            setPhases((previous) => [
+              ...previous.filter((entry) => entry.id !== next.id),
+              next,
+            ]);
+          })
+        : await runLoop(session, goal, runtime);
       setRunState("stopped");
       setRunStatus(`Loop 已停止。最终回答：${answer}`);
     } catch (error) {
@@ -190,7 +224,23 @@ export function App() {
       setRunStatus(`运行失败：${message}`);
     } finally {
       setRunning(false);
+      setApproval(null);
     }
+  }
+
+  function decidePermission(allowed: boolean) {
+    approval?.decide(allowed);
+    setApproval(null);
+  }
+
+  function changeOrchestration(policy: OrchestrationPolicy) {
+    const nextPresetId = policy === "plan-then-act"
+      ? "plan-then-act"
+      : presetId === "plan-then-act" ? "default" : presetId;
+    const nextPreset = PRESETS.find((item) => item.id === nextPresetId) ?? PRESETS[0];
+    setOrchestrationPolicy(policy);
+    setPresetId(nextPresetId);
+    if (selected && !nextPreset.modules.includes(selected)) choose(null);
   }
 
   return (
@@ -250,9 +300,12 @@ export function App() {
                 <button
                   key={item.id}
                   className={`preset${item.id === presetId ? " active" : ""}`}
+                  data-testid={`preset-${item.id}`}
+                  disabled={running}
                   onClick={() => {
                     if (window.innerWidth <= 850) setLeftOpen(false);
                     setPresetId(item.id);
+                    setOrchestrationPolicy(item.id === "plan-then-act" ? "plan-then-act" : "none");
                     home();
                   }}
                 >
@@ -265,6 +318,33 @@ export function App() {
               <h3>
                 <Cpu size={16} /> 引擎
               </h3>
+              <div className="run-policies">
+                <label>
+                  <Layers size={15} /> Context
+                  <select data-testid="context-policy" disabled={running} value={contextPolicy}
+                    onChange={(event) => setContextPolicy(event.target.value as ContextPolicy)}>
+                    <option value="full-history">完整历史</option>
+                    <option value="hide-first-read">第 2 轮隐藏首次读取</option>
+                  </select>
+                </label>
+                <label>
+                  <ShieldCheck size={15} /> Permission
+                  <select data-testid="permission-policy" disabled={running} value={permissionPolicy}
+                    onChange={(event) => setPermissionPolicy(event.target.value as PermissionPolicy)}>
+                    <option value="allow">允许读写</option>
+                    <option value="read-only">只读</option>
+                    <option value="ask-before-write">写入前询问</option>
+                  </select>
+                </label>
+                <label>
+                  <Workflow size={15} /> Orchestration
+                  <select data-testid="orchestration-policy" disabled={running} value={orchestrationPolicy}
+                    onChange={(event) => changeOrchestration(event.target.value as OrchestrationPolicy)}>
+                    <option value="none">单循环</option>
+                    <option value="plan-then-act">先计划再执行</option>
+                  </select>
+                </label>
+              </div>
               {ENGINE_ROWS.map((engine) => {
                 const Icon = icons[engine.id];
                 return (
@@ -280,17 +360,19 @@ export function App() {
           ) : null}
         </aside>
 
-        <main className="canvas-wrap">
-          <StudioScene
-            visible={[...preset.modules]}
-            selected={selected}
-            hovered={hovered}
-            motion={{ events, running, demo, separated }}
-            labels={labels}
-            reset={reset}
-            onHover={setHovered}
-            onSelect={choose}
-          />
+        <main className="canvas-wrap" data-active-tool={running && runActivity?.kind === "tool" ? runActivity.call.name : undefined} data-permission-state={gateState?.state}>
+          <Suspense fallback={<p className="activity" role="status">正在加载 3D 场景…</p>}>
+            <StudioScene
+              visible={[...preset.modules]}
+              selected={selected}
+              hovered={hovered}
+              motion={{ events: phases.at(-1)?.events ?? events, running, demo, separated, activity: runActivity, permission: gateState, phase, context: turns.at(-1) }}
+              labels={labels}
+              reset={reset}
+              onHover={setHovered}
+              onSelect={choose}
+            />
+          </Suspense>
           {selectedModule ? (
             <button className="back" onClick={home}>
               <X size={15} /> 返回全景
@@ -435,9 +517,10 @@ export function App() {
               <p
                 className="run-status"
                 data-testid="run-status"
-                data-state={runState}
+                data-state={approval ? "waiting" : runState}
+                data-outcome={runState === "stopped" && writePermission?.state === "denied" ? "denied" : undefined}
               >
-                {runStatus}
+                {approval ? `等待授权写入 ${approval.call.args.path}` : runStatus}
               </p>
               {explanation}
               <h3>
@@ -455,6 +538,8 @@ export function App() {
                   ))
                 )}
               </div>
+              {turns.length > 0 && <ContextTrace key={runNumber} turns={turns} events={events} phases={phases} />}
+              {phases.length > 0 && <OrchestrationTrace phases={phases} />}
               <h3>
                 <Activity size={16} /> 活动
               </h3>
@@ -463,6 +548,16 @@ export function App() {
           ) : null}
         </aside>
       </div>
+      {approval && (
+        <section className="permission-prompt" aria-labelledby="approval-heading" data-testid="permission-prompt">
+          <h2 id="approval-heading"><ShieldCheck size={18} /> 是否允许写入 {approval.call.args.path}？</h2>
+          <pre>{approval.call.args.content}</pre>
+          <div>
+            <button type="button" data-testid="permission-deny" onClick={() => decidePermission(false)}>拒绝</button>
+            <button type="button" data-testid="permission-allow" onClick={() => decidePermission(true)}>允许这次写入</button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -478,13 +573,16 @@ function LogLine({ event, index }: { event: SessionEvent; index: number }) {
     detail = `${event.name} ${JSON.stringify(event.args)}`;
   } else if (event.type === "tool_result") {
     label = "tool_result";
-    detail = `${event.name} ok=${event.ok}`;
+    detail = `${event.name} ok=${event.ok}\n${event.output}`;
+  } else if (event.type === "handoff") {
+    label = "handoff";
+    detail = `只读检查交接 ${event.name} ok=${event.ok}\n${event.output}`;
   } else {
     label = "final";
     detail = event.answer;
   }
   return (
-    <div className={`log-line log-${event.type}`}>
+    <div className={`log-line log-${event.type}`} data-ok={event.type === "tool_result" ? event.ok : undefined}>
       <span className="log-index">{index + 1}.</span>{" "}
       <span className="log-type">{label}:</span>{" "}
       <span className="log-text">{detail}</span>
@@ -496,7 +594,16 @@ function runSummary(
   id: ModuleId,
   events: SessionEvent[],
   status: string,
+  turns: TracedTurn[],
+  permission: Extract<LoopActivity, { kind: "permission" }> | null,
+  phases: Phase[],
 ): string {
+  if (id === "context" && turns.length) {
+    const turn = turns.at(-1)!;
+    return `第 ${turn.turn} 轮模型看到了 ${turn.visible.length} 条记录。${turn.hidden.length ? `隐藏的第 ${turn.hidden.join("、")} 条记录仍保存在会话中。` : "本轮传入完整历史。"}`;
+  }
+  if (id === "permission" && permission) return activityText(permission);
+  if (id === "orchestration" && phases.length) return phases.at(-1)!.detail;
   if (events.length === 0) {
     return "还没运行。点任务面板的“开始一次运行”，先看 Loop 怎样读会话并停在最终回答。";
   }
@@ -509,7 +616,14 @@ function runSummary(
   if (id === "model")
     return `模拟模型已提出 ${events.filter((e) => e.type === "tool_call").length} 次工具调用。`;
   if (id === "host") return "终端同步显示这次模拟任务的工具调用和执行结果。";
-  if (id === "context")
-    return "玻片表示最近的会话记录。模拟模型读取完整日志，未执行压缩。";
-  return "本次任务未调用此模块，可通过机构演示查看工作原理。";
+  return "本次运行的记录会显示在任务面板。";
+}
+
+function activityText(activity: LoopActivity | null): string {
+  if (!activity) return "Loop 正在接收任务。";
+  if (activity.kind === "context") return `Context 第 ${activity.input.turn} 轮传入 ${activity.input.visible.length} 条记录。`;
+  if (activity.kind === "tool") return `Tools 正在执行 ${activity.call.name}。`;
+  if (activity.kind === "result") return activity.executed ? "工具结果已写入会话。" : "权限拒绝已写入会话。";
+  const states = { pending: "等待批准", allowed: "已允许", denied: "已拒绝" };
+  return `Permission ${states[activity.state]} ${activity.call.name}。`;
 }

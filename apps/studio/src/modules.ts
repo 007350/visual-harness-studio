@@ -34,11 +34,11 @@ export const MODULES: StudioModule[] = [
     title: "Loop",
     accent: "#2f7fe0",
     position: [0, 0, 0],
-    engines: ["react-loop", "plan-act-loop"],
+    engines: ["react-loop"],
     explain: {
       role: "循环决定何时继续、何时停止。它反复读会话，再问模型下一步。",
       without: "没有循环，模型只会回答一次，任务不会自己往下走。",
-      swap: "以后可以换成 react-loop 或 plan-act-loop。这一层先看位置，还不换引擎。",
+      swap: "可以在左侧切换 Loop 使用的上下文、权限和编排策略。",
     },
   },
   {
@@ -46,11 +46,11 @@ export const MODULES: StudioModule[] = [
     title: "Context",
     accent: "#10a3c4",
     position: ringPosition(0),
-    engines: ["full-history", "prune-then-summarize"],
+    engines: ["full-history", "hide-first-read"],
     explain: {
       role: "上下文决定这一轮模型能看见什么。",
       without: "没有它，模型可能看见全部历史，或什么都对不上。",
-      swap: "以后可以在完整历史和先裁剪再摘要之间对照。这一层只讲解。",
+      swap: "先用完整历史运行，再试试第 2 轮隐藏首次读取。任务面板可以回看逐轮输入。",
     },
   },
   {
@@ -70,11 +70,11 @@ export const MODULES: StudioModule[] = [
     title: "Permission",
     accent: "#e9a11b",
     position: ringPosition(2),
-    engines: ["allow-ask-deny", "read-only", "allow-all"],
+    engines: ["allow", "read-only", "ask-before-write"],
     explain: {
       role: "权限决定工具能不能跑。",
       without: "没有权限，任何工具调用都会直接执行。",
-      swap: "可以对照只读和完全放行。这里用门锁演示不同决策，不会更改实际权限。",
+      swap: "切换允许读写、只读或写入前询问。被拒绝的写入会返回失败。",
     },
   },
   {
@@ -106,11 +106,11 @@ export const MODULES: StudioModule[] = [
     title: "Orchestration",
     accent: "#f07a4b",
     position: ringPosition(5),
-    engines: ["none", "single-subagent"],
+    engines: ["none", "plan-then-act"],
     explain: {
       role: "编排决定要不要派生子任务。",
       without: "没有它，所有工作都挤在同一条循环里。",
-      swap: "默认可以是 none，以后再加单子代理。",
+      swap: "可以直接运行，或先派发只读检查，处理任务后再回读验证。",
     },
   },
   {
@@ -159,8 +159,5 @@ export const ENGINE_ROWS = [
   { id: "react-loop", mark: "∞" },
   { id: "mock-model", mark: "▣" },
   { id: "typed-tools", mark: "⚒" },
-  { id: "prune-context", mark: "▤" },
-  { id: "allow-ask-deny", mark: "⬡" },
-  { id: "none", mark: "⋮" },
   { id: "studio-host", mark: ">_" },
 ] as const;
