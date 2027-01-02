@@ -14,7 +14,7 @@ OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "platform.glb"
 
 RING = 4.06          # radius of the seven module wells
 TOP = -0.30          # platform top surface (three.js y)
-BOTTOM = -1.08
+DECK_BOTTOM = -0.62
 R_OUT = 5.9
 WELL_R = 1.18        # module well radius
 HUB_R = 1.42         # centre well radius
@@ -71,16 +71,16 @@ def smooth(obj, angle=math.radians(32)):
     obj.select_set(False)
 
 
-def build_platform(alu, dark, glow, polished):
+def build_platform(alu, dark, polished):
     # Main disc with softened outer edges.
     bpy.ops.mesh.primitive_cylinder_add(
-        vertices=192, radius=R_OUT, depth=TOP - BOTTOM,
-        location=place(0, (TOP + BOTTOM) / 2, 0),
+        vertices=192, radius=R_OUT, depth=TOP - DECK_BOTTOM,
+        location=place(0, (TOP + DECK_BOTTOM) / 2, 0),
     )
     disc = bpy.context.object
     disc.name = "Platform"
     bevel = disc.modifiers.new("OuterBevel", "BEVEL")
-    bevel.width = 0.14
+    bevel.width = 0.065
     bevel.segments = 5
     apply_modifiers(disc)
 
@@ -141,15 +141,6 @@ def build_platform(alu, dark, glow, polished):
         seat.name = f"Seat_{index}"
         assign(seat, dark)
 
-    # Light band around the side.
-    bpy.ops.mesh.primitive_cylinder_add(
-        vertices=192, radius=R_OUT + 0.012, depth=0.17, location=place(0, -0.78, 0),
-    )
-    band = bpy.context.object
-    band.name = "GlowBand"
-    assign(band, glow)
-    smooth(band)
-
     # Scribed rings on the top face, built as thin skin tubes.
     lines = bmesh.new()
     for radius in (HUB_R + 0.42, HUB_R + 0.78, R_OUT - 0.36, R_OUT - 0.18):
@@ -194,9 +185,8 @@ def main():
     clear_scene()
     alu = material("Aluminum", (0.86, 0.88, 0.9), 1.0, 0.3)
     dark = material("Dark", (0.12, 0.13, 0.15), 0.5, 0.6)
-    glow = material("Glow", (0.3, 0.75, 1.0), 0.0, 0.2, emission=((0.35, 0.8, 1.0), 2.5))
     polished = material("Polished", (0.92, 0.94, 0.96), 1.0, 0.08)
-    build_platform(alu, dark, glow, polished)
+    build_platform(alu, dark, polished)
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_apply=True, export_yup=True)
     print("EXPORTED", OUT)
 

@@ -1,11 +1,10 @@
-import { ContactShadows, Environment, OrbitControls, Text } from "@react-three/drei";
+import { Environment, Lightformer, OrbitControls, Text } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Bloom,
   EffectComposer,
   N8AO,
   ToneMapping,
-  Vignette,
 } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import {
@@ -43,7 +42,7 @@ type SceneProps = {
 
 const SCENE_SCALE = 1.42;
 const FOV = 32;
-const HOME_DIR = new THREE.Vector3(7.6, 9.7, 7.6).normalize();
+const HOME_DIR = new THREE.Vector3(7.6, 8.4, 7.6).normalize();
 const HOME_DISTANCE = 26;
 const FLOOR_Y = -1.08;
 const SEAT_Y = -0.54;
@@ -69,8 +68,8 @@ function Backdrop() {
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
-          low: { value: new THREE.Color("#3b444f") },
-          high: { value: new THREE.Color("#2c3340") },
+          low: { value: new THREE.Color("#d3d8e3") },
+          high: { value: new THREE.Color("#e6e8f1") },
         },
         vertexShader: /* glsl */ `
           varying float vY;
@@ -92,6 +91,7 @@ function Backdrop() {
       }),
     [],
   );
+  useEffect(() => () => material.dispose(), [material]);
   return (
     <mesh material={material} renderOrder={-1}>
       <sphereGeometry args={[95, 32, 16]} />
@@ -99,22 +99,34 @@ function Backdrop() {
   );
 }
 
-/** Floor that is lit under the platform and darkens toward the edges. */
+/** Soft pool of light on the cyclorama floor. */
 function floorTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
   const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-  gradient.addColorStop(0, "#c2c8d0");
-  gradient.addColorStop(0.08, "#a0a9b6");
-  gradient.addColorStop(0.2, "#727d8d");
-  gradient.addColorStop(0.45, "#505a6a");
-  gradient.addColorStop(1, "#3b444f");
+  gradient.addColorStop(0, "#f5f4f8");
+  gradient.addColorStop(0.35, "#e7e9f1");
+  gradient.addColorStop(0.72, "#d3d8e3");
+  gradient.addColorStop(1, "#d3d8e3");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 512, 512);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+/** Bake a studio reflection map on the GPU once. No external texture is needed. */
+function StudioReflections() {
+  return (
+    <Environment frames={1} resolution={128} environmentIntensity={0.88}>
+      <color attach="background" args={["#777f8e"]} />
+      <Lightformer position={[-5, 7, 5]} scale={[7, 4]} intensity={3.4} color="#fff9f0" />
+      <Lightformer position={[5, 5, -6]} scale={[3, 9]} intensity={2.6} color="#c5dbff" />
+      <Lightformer position={[6, 2, 5]} scale={[2, 6]} intensity={0.9} />
+      <Lightformer position={[0, -5, 0]} scale={[16, 12]} intensity={0.48} color="#ccd4df" />
+    </Environment>
+  );
 }
 
 export function StudioScene(props: SceneProps) {
@@ -124,6 +136,7 @@ export function StudioScene(props: SceneProps) {
 
   const layer = useRef<HTMLDivElement>(null);
   const floorGradient = useMemo(() => floorTexture(), []);
+  useEffect(() => () => floorGradient.dispose(), [floorGradient]);
   const { events, running, separated, demo } = props.motion;
   const transfers = transfersFor(events.at(-1), running);
   const isActive = (id: ModuleId) =>
@@ -144,16 +157,19 @@ export function StudioScene(props: SceneProps) {
           toneMapping: THREE.NoToneMapping,
           powerPreference: "high-performance",
         }}
+        onCreated={({ gl }) => {
+          gl.transmissionResolutionScale = 0.5;
+        }}
         onPointerMissed={() => props.onSelect(null)}
         style={{ width: "100%", height: "100%" }}
       >
         <Backdrop />
-        <ambientLight intensity={0.1} />
-        <hemisphereLight args={["#ffffff", "#aeb7c2", 0.22]} />
+        <ambientLight intensity={0.07} />
+        <hemisphereLight args={["#ffffff", "#aeb7c2", 0.18]} />
         <directionalLight
           castShadow
           position={[-6, 13.5, 6.5]}
-          intensity={2.6}
+          intensity={1.9}
           color="#fff8ee"
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
@@ -162,37 +178,26 @@ export function StudioScene(props: SceneProps) {
           shadow-radius={2}
           shadow-camera-near={1}
           shadow-camera-far={60}
-          shadow-camera-left={-10}
-          shadow-camera-right={10}
-          shadow-camera-top={10}
-          shadow-camera-bottom={-10}
+          shadow-camera-left={-12}
+          shadow-camera-right={12}
+          shadow-camera-top={12}
+          shadow-camera-bottom={-12}
         />
         <directionalLight position={[6, 5, -4]} intensity={0.55} color="#dfe9ff" />
-        <Environment
-          files="/hdr/studio_small_09_4k.hdr"
-          resolution={256}
-          environmentIntensity={0.75}
-        />
-        <ContactShadows
-          position={[0, FLOOR_Y + 0.002, 0]}
-          scale={22}
-          blur={2.2}
-          far={2.5}
-          opacity={0.55}
-          frames={1}
-          resolution={1024}
-          color="#3a4250"
-        />
-
+        <StudioReflections />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y * SCENE_SCALE, 0]}>
+          <planeGeometry args={[100, 100]} />
+          <meshBasicMaterial map={floorGradient} toneMapped={false} />
+        </mesh>
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, FLOOR_Y * SCENE_SCALE + 0.001, 0]}
+          receiveShadow
+        >
+          <planeGeometry args={[100, 100]} />
+          <shadowMaterial opacity={0.32} />
+        </mesh>
         <group scale={SCENE_SCALE}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]}>
-            <planeGeometry args={[70, 70]} />
-            <meshBasicMaterial map={floorGradient} toneMapped={false} />
-          </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y + 0.001, 0]} receiveShadow>
-            <planeGeometry args={[70, 70]} />
-            <shadowMaterial opacity={0.34} />
-          </mesh>
           <Platform />
           {PIPE_LINKS.filter(
             ([from, to]) =>
@@ -230,9 +235,9 @@ export function StudioScene(props: SceneProps) {
         </group>
         <EffectComposer multisampling={4}>
           <N8AO
-            aoRadius={0.46}
+            aoRadius={0.58}
             distanceFalloff={0.9}
-            intensity={1.1}
+            intensity={1.28}
             quality="medium"
             halfRes
           />
@@ -240,10 +245,9 @@ export function StudioScene(props: SceneProps) {
             mipmapBlur
             luminanceThreshold={0.92}
             luminanceSmoothing={0.22}
-            intensity={0.6}
-            radius={0.72}
+            intensity={0.38}
+            radius={0.55}
           />
-          <Vignette offset={0.26} darkness={0.3} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
         <CameraRig
@@ -257,7 +261,7 @@ export function StudioScene(props: SceneProps) {
           dampingFactor={0.08}
           enablePan
           minDistance={5}
-          maxDistance={60}
+          maxDistance={110}
           minPolarAngle={0.25}
           maxPolarAngle={1.3}
         />
@@ -332,8 +336,8 @@ function Pipe({
       yaw: Math.atan2(ends.dir.x, ends.dir.z),
     }));
     return {
-      conduit: new THREE.TubeGeometry(curve, 40, 0.094, 18, false),
-      core: new THREE.TubeGeometry(curve, 40, 0.042, 10, false),
+      conduit: new THREE.TubeGeometry(curve, 40, 0.068, 18, false),
+      core: new THREE.TubeGeometry(curve, 40, 0.03, 10, false),
       curve,
       collars,
     };
@@ -367,13 +371,13 @@ function Pipe({
           transparent
           opacity={0.6}
           emissive="#2cc8ff"
-          emissiveIntensity={1.9}
+          emissiveIntensity={1.0}
           envMapIntensity={1.2}
           depthWrite={false}
         />
       </mesh>
       <mesh geometry={core}>
-        <meshBasicMaterial color={[0.3, 2.2, 3.8]} toneMapped={false} />
+        <meshBasicMaterial color={[0.085, 0.9, 1.9]} toneMapped={false} />
       </mesh>
       {collars.map((collar, index) => (
         <group key={index} position={collar.p} rotation={[0, collar.yaw, 0]}>
@@ -506,7 +510,8 @@ function HarnessModule({
       <CodePlate id={module.id} accent={module.accent} />
       <group
         ref={group}
-        position={[0, SEAT_Y + 0.5, 0]}        onPointerOver={(event) => {
+        position={[0, SEAT_Y + 0.5, 0]}
+        onPointerOver={(event) => {
           event.stopPropagation();
           onHover(module.id);
           document.body.style.cursor = "pointer";
@@ -608,14 +613,14 @@ function CameraRig({
         ? new THREE.Vector3(...module.position)
             .setY(separated ? 0.41 : 0)
             .multiplyScalar(SCENE_SCALE)
-        : new THREE.Vector3(0, -0.15, 0),
+        : new THREE.Vector3(0, -0.95, 0),
     [module, separated],
   );
   const tan = Math.tan((FOV * Math.PI) / 360);
   const aspect = size.width / size.height;
   const homeDistance = Math.max(
-    12.8 / (2 * tan),
-    17.2 / (2 * tan * aspect),
+    13.9 / (2 * tan),
+    18.8 / (2 * tan * aspect),
   );
   const distance = module
     ? homeDistance * (separated ? 0.42 : module.id === "loop" ? 0.4 : 0.34)

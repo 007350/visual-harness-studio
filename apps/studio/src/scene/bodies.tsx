@@ -19,6 +19,7 @@ import {
   TickRing,
   framePlateGeometry,
   gearGeometry,
+  grilleGeometry,
   hexPrismGeometry,
   plateGeometry,
   turnedGeometry,
@@ -581,6 +582,12 @@ const PERM_DECK = plateGeometry(1.44, 1.3, 0.02, 0.05, 0.01);
 const VAULT_BODY = plateGeometry(1.06, 0.9, 0.78, 0.06, 0.028);
 const VAULT_SEAM = plateGeometry(1.0, 0.86, 0.02, 0.05, 0.006);
 const VAULT_DOOR = plateGeometry(0.98, 0.84, 0.05, 0.055, 0.02);
+const VAULT_VENT = grilleGeometry(0.48, 0.25, 7, 0.013, 0.026, 0.004);
+const VAULT_VENT_RECESS = plateGeometry(0.486, 0.256, 0.007, 0.03, 0.004);
+const VAULT_DIAL_SURROUND = turnedGeometry([
+  [0.244, -0.01], [0.284, -0.01], [0.289, 0.005],
+  [0.283, 0.02], [0.253, 0.02], [0.244, 0.008], [0.244, -0.01],
+], 64);
 const VAULT_CAP = plateGeometry(0.72, 0.56, 0.02, 0.05, 0.008);
 const PERM_WHEEL = gearGeometry(0.24, 40, 0.016, 0.045, 0, 0.004);
 const PERM_SPOKE = new THREE.BoxGeometry(0.3, 0.042, 0.03);
@@ -614,7 +621,17 @@ function PermissionBody({ accent }: { accent: string }) {
   const acc = useMemo(() => accentMaterials(accent), [accent]);
   const dial = useRef<THREE.Group>(null);
   const handle = useRef<THREE.Group>(null);
-  const beacon = useRef<THREE.Mesh>(null);
+  const beaconLens = useMemo(
+    () => new THREE.MeshPhysicalMaterial({
+      color: "#ffb43c",
+      roughness: 0.17,
+      clearcoat: 0.75,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    }),
+    [],
+  );
   const beaconMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffb43c").multiplyScalar(2) }), []);
   const { demo } = useMotion();
   const door = useRef<THREE.Group>(null);
@@ -626,7 +643,9 @@ function PermissionBody({ accent }: { accent: string }) {
     dial.current.rotation.z = THREE.MathUtils.damp(dial.current.rotation.z, open ? 2.4 : denied ? -0.5 : 0, 7, dt);
     handle.current.rotation.z = THREE.MathUtils.damp(handle.current.rotation.z, open ? 1.24 : 0, 8, dt);
     door.current.rotation.y = THREE.MathUtils.damp(door.current.rotation.y, open && handle.current.rotation.z > 0.92 ? -1.08 : 0, 6, dt);
-    beaconMat.color.set(open ? "#21ec99" : denied ? "#ff243c" : "#ffb43c").multiplyScalar(2 + Math.sin(t * 5));
+    const stateColor = open ? "#21ec99" : denied ? "#ff243c" : "#ffb43c";
+    beaconMat.color.set(stateColor).multiplyScalar(1.6 + 0.48 * Math.sin(t * 5));
+    beaconLens.color.set(stateColor);
   });
 
   return (
@@ -635,6 +654,12 @@ function PermissionBody({ accent }: { accent: string }) {
       <mesh geometry={PERM_DECK} position={[0, -0.393, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow receiveShadow />
       {/* 奶白色舱体 */}
       <mesh geometry={VAULT_BODY} position={[0, 0.077, -0.07]} material={CREAM} castShadow receiveShadow />
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * 0.531, 0.142, -0.19]} rotation={[0, side * Math.PI / 2, 0]}>
+          <mesh geometry={VAULT_VENT_RECESS} material={MAT.recess} />
+          <mesh geometry={VAULT_VENT} material={MAT.silver} position={[0, 0, 0.012]} castShadow />
+        </group>
+      ))}
       <Layer height={0.43}>
         <mesh geometry={VAULT_CAP} position={[-0.06, 0.545, -0.07]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.ceramic} castShadow />
         <BoltSet
@@ -684,9 +709,7 @@ function PermissionBody({ accent }: { accent: string }) {
 
             {/* 机械密码转盘 */}
             <group position={[-0.14, 0.1, 0.417]}>
-              <mesh position={[0, 0, 0.006]} material={MAT.chrome}>
-                <torusGeometry args={[0.258, 0.022, 12, 56]} />
-              </mesh>
+              <mesh geometry={VAULT_DIAL_SURROUND} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.012]} material={MAT.brushed} castShadow />
               <group ref={dial}>
                 <mesh geometry={PERM_WHEEL} position={[0, 0, 0.03]} material={MAT.gunmetal} castShadow />
                 <mesh position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass} castShadow>
@@ -750,9 +773,17 @@ function PermissionBody({ accent }: { accent: string }) {
         <mesh position={[0, 0.036, 0]} material={MAT.chrome}>
           <torusGeometry args={[0.088, 0.008, 8, 32]} />
         </mesh>
-        <mesh ref={beacon} position={[0, 0.038, 0]} material={beaconMat}>
-          <sphereGeometry args={[0.084, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <mesh position={[0, 0.072, 0]} material={beaconMat}>
+          <cylinderGeometry args={[0.046, 0.047, 0.084, 18]} />
         </mesh>
+        <mesh position={[0, 0.071, 0]} scale={[1, 1.48, 1]} material={beaconLens}>
+          <capsuleGeometry args={[0.074, 0.026, 6, 24]} />
+        </mesh>
+        {[0.033, 0.11, 0.14].map((y) => (
+          <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} material={MAT.brass}>
+            <torusGeometry args={[y === 0.14 ? 0.064 : 0.078, 0.005, 8, 40]} />
+          </mesh>
+        ))}
       </group>
 
       {/* 前缘状态灯 + 铭牌 */}
@@ -950,17 +981,26 @@ function OrchestrationBody({ accent }: { accent: string }) {
 /* Host：微型终端控制台                                                 */
 /* ------------------------------------------------------------------ */
 
-const HOST_BASE = plateGeometry(1.6, 1.12, 0.06, 0.07, 0.016);
-const HOST_DECK = plateGeometry(1.4, 0.96, 0.014, 0.05, 0.006);
-const HOST_KEY = plateGeometry(0.09, 0.076, 0.026, 0.014, 0.007);
+const HOST_BASE = plateGeometry(1.64, 1.28, 0.06, 0.079, 0.016);
+const HOST_DECK = plateGeometry(1.51, 0.45, 0.061, 0.05, 0.009);
+const HOST_KEYBOARD_INSET = plateGeometry(1.33, 0.344, 0.015, 0.029, 0.004);
+const HOST_KEY = plateGeometry(0.087, 0.066, 0.031, 0.013, 0.007);
+const HOST_SPACE = plateGeometry(0.41, 0.065, 0.029, 0.012, 0.007);
+const HOST_FRAME = plateGeometry(1.17, 0.713, 0.047, 0.059, 0.009, [
+  { w: 1.025, h: 0.566, r: 0.049 },
+]);
+const HOST_PIVOT_Y = -0.39;
+const HOST_SCREEN_Y = 1.02 * 0.56;
+const HOST_SCREEN_Z = 0.151;
+const HOST_KEY_Y = -0.311;
 const HOST_KEY_ITEMS: InstanceItem[] = (() => {
   const items: InstanceItem[] = [];
-  const rows = [0.27, 0.35, 0.43, 0.51];
+  const rows = [0.272, 0.349, 0.426];
   for (let r = 0; r < rows.length; r += 1) {
-    for (let c = 0; c < 10; c += 1) {
+    for (let c = 0; c < 12; c += 1) {
       if (r === 0 && c === 0) continue;
       items.push({
-        p: [-0.486 + c * 0.108, -0.28, rows[r]],
+        p: [-0.542 + c * 0.098, HOST_KEY_Y, rows[r]],
         r: [-Math.PI / 2, 0, 0],
       });
     }
@@ -968,9 +1008,7 @@ const HOST_KEY_ITEMS: InstanceItem[] = (() => {
   return items;
 })();
 
-const HOST_DECK_TOP = -0.305;
-const HOST_SCREEN_Y = -0.39 + 1.02 * 0.56;
-const HOST_SCREEN_Z = 0.205 - 0.055;
+const HOST_DECK_TOP = -0.317;
 const HOST_SHELL_MATERIALS = { Shell: CREAM, Trim: MAT.gunmetal };
 
 function HostBody({ accent }: { accent: string }) {
@@ -988,35 +1026,52 @@ function HostBody({ accent }: { accent: string }) {
 
   return (
     <group>
-      <mesh geometry={HOST_BASE} position={[0, -0.454, 0]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
-      <mesh geometry={HOST_DECK} position={[0, -0.394, 0.02]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} />
+      <mesh geometry={HOST_BASE} position={[0, -0.454, -0.032]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
+      <mesh geometry={HOST_DECK} position={[0, -0.362, 0.361]} rotation={[-Math.PI / 2, 0, 0]} material={CREAM} castShadow receiveShadow />
+      <mesh geometry={HOST_KEYBOARD_INSET} position={[0, -0.323, 0.38]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.gunmetal} />
       <Layer height={0.26}>
-        <group position={[0, -0.39, 0]} rotation={[-0.1, 0, 0]}>
-          <group position={[0, 0.39, 0]}>
+        <group position={[0, HOST_PIVOT_Y, 0]} rotation={[-0.1, 0, 0]}>
+          <group position={[0, -HOST_PIVOT_Y, 0]}>
             <Model url="/models/host.glb" materials={HOST_SHELL_MATERIALS} />
+          </group>
+          <mesh geometry={HOST_FRAME} position={[0, HOST_SCREEN_Y, HOST_SCREEN_Z + 0.031]} material={MAT.gunmetal} castShadow receiveShadow />
+          <BoltSet
+            items={[
+              { p: [-0.559, 0.264, 0.207], r: FACE_ROT.front, s: 0.43 },
+              { p: [0.559, 0.264, 0.207], r: FACE_ROT.front, s: 0.43 },
+              { p: [-0.559, 0.876, 0.207], r: FACE_ROT.front, s: 0.43 },
+              { p: [0.559, 0.876, 0.207], r: FACE_ROT.front, s: 0.43 },
+            ]}
+          />
+          {/* Keep the display registered with its bezel during disassembly. */}
+          <group position={[0, HOST_SCREEN_Y, HOST_SCREEN_Z]}>
+            {term ? (
+              <mesh>
+                <planeGeometry args={[1.04, 0.588]} />
+                <meshBasicMaterial map={term} />
+              </mesh>
+            ) : null}
+            <mesh position={[0, 0, 0.003]} material={overlay} renderOrder={5}>
+              <planeGeometry args={[1.04, 0.588]} />
+            </mesh>
+            <mesh ref={cursor} position={[-0.445, -0.255, 0.002]} material={acc.lamp}>
+              <planeGeometry args={[0.02, 0.026]} />
+            </mesh>
+            <pointLight ref={screenLight} position={[0, -0.04, 0.26]} color="#8fc7ff" intensity={0.42} distance={1.3} />
           </group>
         </group>
       </Layer>
-      <Layer height={0.62}>
-        <group position={[0, HOST_SCREEN_Y, HOST_SCREEN_Z]} rotation={[-0.1, 0, 0]}>
-          {term ? (
-            <mesh>
-              <planeGeometry args={[1.06, 0.62]} />
-              <meshBasicMaterial map={term} />
-            </mesh>
-          ) : null}
-          <mesh position={[0, 0, 0.003]} material={overlay} renderOrder={5}>
-            <planeGeometry args={[1.06, 0.62]} />
-          </mesh>
-          <mesh ref={cursor} position={[-0.476, -0.285, 0.002]} material={acc.lamp}>
-            <planeGeometry args={[0.02, 0.026]} />
-          </mesh>
-          <pointLight ref={screenLight} position={[0, -0.04, 0.26]} color="#8fc7ff" intensity={0.42} distance={1.3} />
-        </group>
-      </Layer>
-      {/* 键帽阵列 */}
       <Instanced geometry={HOST_KEY} material={MAT.keycap} items={HOST_KEY_ITEMS} />
-      <mesh geometry={HOST_KEY} position={[-0.486, HOST_DECK_TOP + 0.025, 0.27]} rotation={[-Math.PI / 2, 0, 0]} material={acc.painted} castShadow />
+      <Instanced
+        geometry={HOST_KEY}
+        material={acc.painted}
+        items={[
+          { p: [-0.542, HOST_KEY_Y, 0.272], r: [-Math.PI / 2, 0, 0] },
+          { p: [-0.542, HOST_KEY_Y, 0.506], r: [-Math.PI / 2, 0, 0] },
+          { p: [0.538, HOST_KEY_Y, 0.506], r: [-Math.PI / 2, 0, 0] },
+        ]}
+      />
+      <mesh geometry={HOST_SPACE} position={[0, HOST_KEY_Y, 0.506]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.keycap} castShadow />
       {/* 黄铜旋钮 */}
       <group position={[0.66, HOST_DECK_TOP, 0.56]}>
         <mesh position={[0, 0.01, 0]} material={MAT.gunmetal}>
@@ -1045,7 +1100,7 @@ function HostBody({ accent }: { accent: string }) {
       {/* 前面板状态灯 */}
       <Led position={[0.46, -0.35, 0.627]} rotation={FACE_ROT.front} color="#5ee6a8" radius={0.018} />
       <Led position={[0.52, -0.35, 0.627]} rotation={FACE_ROT.front} color={accent} radius={0.018} />
-      <NameTag code="H-08" title="Host" accent={accent} w={0.52} position={[0, HOST_DECK_TOP + 0.006, 0.57]} />
+      <NameTag code="H-08" title="Host" accent={accent} w={0.34} position={[0, -0.414, 0.599]} />
     </group>
   );
 }

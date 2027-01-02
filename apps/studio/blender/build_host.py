@@ -108,18 +108,19 @@ def main():
         place(0, BASE_Y + H * 0.56, front - 0.09), bevel=0.03, segments=3, mat=trim,
     )
 
-    # Keyboard deck in front of the shell.
-    rounded_box(
-        "Deck", (1.52, 0.085, 0.42),
-        place(0, BASE_Y + 0.042, front + 0.21), bevel=0.03, segments=3, mat=shell,
-    )
-
-    # Vent slots on the right side.
-    for index in range(6):
+    # Vent slots are inset against the side wall and visible from both angles.
+    for side in (-1, 1):
+        for index in range(5):
+            rounded_box(
+                f"SideVent_{side}_{index}", (0.012, 0.029, 0.38),
+                place(side * (W / 2 - 0.001), BASE_Y + 0.29 + index * 0.088, CENTER_Z - 0.05),
+                bevel=0.0025, segments=2, mat=trim,
+            )
+    for index in range(8):
         rounded_box(
-            f"Vent_{index}", (0.03, 0.035, 0.5),
-            place(W / 2 - 0.005, BASE_Y + 0.18 + index * 0.1, CENTER_Z - 0.05),
-            bevel=0.0, segments=1, mat=trim,
+            f"TopVent_{index}", (0.025, 0.012, 0.195),
+            place(-0.51 + index * 0.047, BASE_Y + H - 0.002, CENTER_Z - 0.14),
+            bevel=0.0025, segments=2, mat=trim,
         )
 
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_apply=True, export_yup=True)

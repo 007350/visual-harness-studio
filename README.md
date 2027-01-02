@@ -63,7 +63,7 @@ blender --background --python apps/studio/blender/build_host.py -- apps/studio/p
 blender --background --python apps/studio/blender/build_printer.py -- apps/studio/public/models/printer.glb
 ```
 
-环境光来自 `apps/studio/public/hdr/` 下的 Poly Haven 影棚 HDR（不进仓库，需自行下载 `studio_small_09_4k.hdr`）。
+工作室在启动时用内置的虚拟灯箱生成环境反射贴图，无需下载 HDR 文件。
 
 用 Playwright 截图检查画面，可选缩放到某个模块、拆解或运行一次任务；`--hide` 可按对象名或材质色临时隐藏某些部件，用来排查画面问题：
 
@@ -71,3 +71,5 @@ blender --background --python apps/studio/blender/build_printer.py -- apps/studi
 node apps/studio/scripts/shot.mjs apps/studio/shots/studio.png --click host --explode --run
 node apps/studio/scripts/shot.mjs apps/studio/shots/check.png --hide=Grooves,color:e2e6ea
 ```
+
+截图前请先启动 `npm run studio`。首次使用可执行 `npx playwright install chromium`，也可用 `CHROMIUM_PATH` 指定本机 Chromium 路径。`--run` 默认等任务结束，追加 `--run-wait 2000` 可在运行过程中取样。页面报错或任务失败时脚本以非零状态退出。

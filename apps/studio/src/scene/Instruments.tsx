@@ -2,7 +2,8 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { displayLog, eventText } from "../mechanisms.ts";
-import { MAT } from "./materials.ts";
+import { MAT, type Vec3 } from "./materials.ts";
+import { BoltSet, Cable, plateGeometry } from "./parts.tsx";
 import { useMotion } from "./Motion.tsx";
 
 // One mutable texture per instrument. Task text and session data never enter
@@ -248,12 +249,35 @@ export function ComputeDie() {
 }
 
 const link = 0.368;
+const LINK_CASTING = plateGeometry(link, 0.116, 0.07, 0.027, 0.011);
+const LINK_CABLE: Vec3[] = [
+  [0.03, 0.012, 0.07],
+  [0.065, 0.052, 0.09],
+  [0.19, 0.062, 0.086],
+  [0.274, 0.035, 0.078],
+  [0.322, 0.01, 0.064],
+];
+const ARM_BASE_BOLTS = [
+  { p: [-0.108, 0.015, 0.105] as Vec3, s: 0.55 },
+  { p: [0.108, 0.015, 0.105] as Vec3, s: 0.55 },
+  { p: [-0.108, 0.015, -0.105] as Vec3, s: 0.55 },
+  { p: [0.108, 0.015, -0.105] as Vec3, s: 0.55 },
+];
+const TOOL_FIXTURE = plateGeometry(0.284, 0.23, 0.028, 0.024, 0.006);
+const TOOL_WORKPIECE = plateGeometry(0.192, 0.147, 0.024, 0.015, 0.005);
+
 function Link() {
   return (
     <>
-      <mesh material={MAT.ceramic} position={[link / 2, 0, 0]} castShadow>
-        <boxGeometry args={[link, 0.074, 0.109]} />
-      </mesh>
+      <mesh
+        geometry={LINK_CASTING}
+        material={MAT.ceramic}
+        position={[link / 2, 0, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        castShadow
+        receiveShadow
+      />
+      <Cable points={LINK_CABLE} radius={0.013} segments={18} />
       <mesh material={MAT.gunmetal} position={[link / 2, 0.038, 0]}>
         <boxGeometry args={[0.235, 0.005, 0.04]} />
       </mesh>
@@ -299,14 +323,24 @@ export function ToolArm() {
   });
   return (
     <>
-      <mesh material={MAT.brushed} position={[0.02, -0.322, 0.22]}>
-        <cylinderGeometry args={[0.14, 0.17, 0.091, 32]} />
-      </mesh>
-      <mesh position={[0.02, -0.27, 0.22]}>
-        <cylinderGeometry args={[0.085, 0.085, 0.01, 24]} />
-        <meshBasicMaterial color={stage === 1 ? "#37ffc1" : "#156d5f"} />
-      </mesh>
+      <group position={[0.02, -0.318, 0.22]}>
+        <mesh geometry={TOOL_FIXTURE} rotation={[-Math.PI / 2, 0, 0]} material={MAT.brushed} castShadow />
+        <mesh geometry={TOOL_WORKPIECE} position={[0, 0.021, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MAT.pcb} castShadow />
+        <mesh position={[0, 0.039, 0]}>
+          <boxGeometry args={[0.079, 0.009, 0.073]} />
+          <meshBasicMaterial color={stage === 1 ? "#3ce8b2" : "#245a53"} />
+        </mesh>
+        {[-0.057, 0.057].map((x) => (
+          <mesh key={x} position={[x, 0.039, 0]} material={MAT.gold}>
+            <boxGeometry args={[0.013, 0.008, 0.11]} />
+          </mesh>
+        ))}
+      </group>
       <group position={[0.52, -0.36, 0.3]}>
+        <mesh material={MAT.brushed} position={[0, 0.013, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.147, 0.162, 0.057, 36]} />
+        </mesh>
+        <BoltSet items={ARM_BASE_BOLTS} material={MAT.brass} />
         <mesh material={MAT.gunmetal} position={[0, 0.18, 0]} castShadow>
           <cylinderGeometry args={[0.092, 0.14, 0.42, 32]} />
         </mesh>
@@ -321,6 +355,9 @@ export function ToolArm() {
             <group position={[link, 0, 0]}>
               <mesh material={MAT.gunmetal}>
                 <cylinderGeometry args={[0.074, 0.074, 0.18, 24]} />
+              </mesh>
+              <mesh material={MAT.brass} position={[0, -0.072, 0]} castShadow>
+                <cylinderGeometry args={[0.077, 0.07, 0.033, 24]} />
               </mesh>
               <group ref={tip}>
                 <mesh position={[0, -0.019, 0]} material={MAT.chrome}>
